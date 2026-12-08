@@ -53,6 +53,7 @@
   "homepage": "https://github.com/jheagle/json-fs-query#readme",
   "devDependencies": {
     "@babel/core": "^8.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^26.6.5",
     "gulp": "^5.0.1",
     "js-build-tools": "^10.0.0",
@@ -78,5 +79,13 @@
     "@parcel/watcher": false,
     "unrs-resolver": false,
     "esbuild": false
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/sdk": {
+      "optional": true
+    }
   }
 }

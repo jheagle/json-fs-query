@@ -790,6 +790,29 @@ jfsq -d site/database < seed.txt || echo "seeding failed"
 The command line is a separate process: a server and `jfsq` writing to the same folder at the same time aren't
 protected from each other (see [Several calls at once](#several-calls-at-once)).
 
+### Serving a database to an assistant: `jfsq mcp`
+
+`jfsq mcp` serves a database over [MCP](https://modelcontextprotocol.io) (the Model Context Protocol), so an assistant
+such as Claude Code can look at its records and query them. It needs the MCP SDK, which json-fs-query only lists as an
+optional peer dependency, so static sites don't install it:
+
+```shell
+npm install --save-dev @modelcontextprotocol/sdk
+claude mcp add workouts -- npx jfsq mcp -d /path/to/database
+```
+
+It offers four tools:
+
+- **list_records**: every record with its fields (`name: type`, `?` for optional).
+- **describe_record**: one record's fields and keys, its row count and a few sample rows.
+- **query**: run queries. Each result returns at most 200 rows unless `max_rows` asks for more, and says how many there
+  were.
+- **query_help**: the query language's help, the same text as `/help` at the prompt.
+
+The server is **read-only by default**: `query` runs only `read`, `show` and `describe`, and refuses the whole call if it
+holds a write. Start it with `--allow-writes` to let it insert, update, delete, create, alter and drop. It talks over
+stdio, so it runs on the machine that has the database, with that user's file access.
+
 ## Several calls at once
 
 Calls to `query()`, `create()`, `drop()`, `describe()`, `formatDatabase()`, `packDatabase()` and `checkPacked()` on
