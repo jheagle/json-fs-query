@@ -19,6 +19,30 @@ describe('typeCheck', () => {
     })
   })
 
+  describe('number', () => {
+    test('leaves a number alone, fractions and negatives included', () => {
+      expect(typeCheck('number', 1.5)).toBe(1.5)
+      expect(typeCheck('number', -3)).toBe(-3)
+      expect(typeCheck('number', 0)).toBe(0)
+    })
+
+    test('coerces numeric text, exponents included', () => {
+      expect(typeCheck('number', '2.5')).toBe(2.5)
+      expect(typeCheck('number', '2.5e-4')).toBe(0.00025)
+    })
+
+    test('rejects what is not a finite number', () => {
+      for (const value of ['abc', '', ' ', true, false, Infinity, NaN, {}, []]) {
+        expect(() => typeCheck('number', value)).toThrow('is not a valid number')
+      }
+    })
+
+    test('keeps a null for a nullable field, and rejects it otherwise', () => {
+      expect(typeCheck('number', null, true)).toBeNull()
+      expect(() => typeCheck('number', null)).toThrow('Value "null" is not allowed')
+    })
+  })
+
   describe('int', () => {
     test('leaves an existing integer alone', () => {
       expect(typeCheck('int', 42)).toBe(42)

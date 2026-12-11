@@ -81,7 +81,7 @@ merge copies one matching row's fields onto each row, named entity.field.
     summary: 'create a record: its fields and keys',
     text: `create [if not exists] <record> (<field> <type> [modifiers], ..., [keys])
 
-Types: string, int, boolean, object, array
+Types: string, int, number, boolean, object, array
 Modifiers: optional, null / not null, auto (a generated id, string only), default <value>
 Keys: primary key (a), unique (a), index (a, b), foreign key (a) references other (b)
 

@@ -13,6 +13,12 @@ describe('compareAs', () => {
     expect(compareAs('int', 'abc')).toBe('abc')
   })
 
+  test('a number field compares numeric text as numbers, and leaves anything else alone', () => {
+    expect(compareAs('number', '1.5')).toBe(1.5)
+    expect(compareAs('number', 1.5)).toBe(1.5)
+    expect(compareAs('number', 'abc')).toBe('abc')
+  })
+
   test('a boolean field compares "true" and "false" as booleans', () => {
     expect(compareAs('boolean', 'true')).toBe(true)
     expect(compareAs('boolean', 'false')).toBe(false)

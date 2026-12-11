@@ -1,7 +1,7 @@
 /**
  * The type names typeCheck knows. The create statement accepts only these; create() accepts any name (see below).
  */
-export const fieldTypes = ['string', 'int', 'boolean', 'object', 'array']
+export const fieldTypes = ['string', 'int', 'number', 'boolean', 'object', 'array']
 
 /**
  * Validate (and where sensible, coerce) a value against a field's declared type. Runs only
@@ -38,6 +38,16 @@ export const typeCheck = (type: string = 'string', value: any = undefined, nulla
       // Past Number.MAX_SAFE_INTEGER an int can't be held exactly: '9007199254740993' would be stored as ...992
       if (!Number.isSafeInteger(coerced)) {
         throw new Error(`Value "${value}" is too large for an int (the largest is ${Number.MAX_SAFE_INTEGER})`)
+      }
+      return coerced
+    }
+    case 'number': {
+      // Any finite number, or text that reads as one (JFQ-19): a fraction is stored as the nearest double, as JSON holds
+      // it. Only numbers and text: Number() would read blank text, booleans and [] as 0 or 1
+      const readable = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')
+      const coerced = Number(value)
+      if (!readable || !Number.isFinite(coerced)) {
+        throw new Error(`Value "${value}" is not a valid number`)
       }
       return coerced
     }

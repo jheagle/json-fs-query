@@ -293,9 +293,9 @@ every branch is indexed. A `not` reads every row.
 
 ### Comparing by the field's type
 
-Conditions compare by the field's declared type, whatever type the stored value or the literal has: in a `string`
-or `int` field, `'3'` and `3` are equal. Ordering (`>`, `>=`, `<`, `<=`, `between`) and `sort` follow it too: a
-`string` field orders as text, so `'10'` comes before `'9'` (even ids stored as numbers), and an `int` field as
+Conditions compare by the field's declared type, whatever type the stored value or the literal has: in a `string`,
+`int` or `number` field, `'3'` and `3` are equal. Ordering (`>`, `>=`, `<`, `<=`, `between`) and `sort` follow it too: a
+`string` field orders as text, so `'10'` comes before `'9'` (even ids stored as numbers), and an `int` or `number` field as
 numbers. A field with no declared type, or an `object` or `array` one, compares the stored values as they are.
 `like` only matches values stored as text.
 
@@ -477,7 +477,9 @@ A field is `<name> <type>`, then any of these, in any order:
 | `auto` | a UUID is generated on insert for a row that leaves the field out (or gives `null`); a value given for it is kept, as MySQL keeps an explicit `AUTO_INCREMENT` value, and still has to be unique when the field is a key. The type must be `string` |
 | `default <value>` | used when the field is left out: a string, a number, an array, `null`, `true` or `false` (so an `object` field can only default to `null` here; `create()` takes any default) |
 
-The types are `string`, `int`, `boolean`, `object` and `array`; any other is an error.
+The types are `string`, `int`, `number`, `boolean`, `object` and `array`; any other is an error. `int` holds whole
+numbers up to `Number.MAX_SAFE_INTEGER`; `number` holds any finite number, fractions included (`102.5`, `-0.75`,
+`2.5e-4`), stored as the nearest double, as in JSON.
 
 | Key | Index file |
 |---|---|
