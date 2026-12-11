@@ -324,7 +324,7 @@ const buildEntityValues = async (statement: InsertStatement, rowValues: Object =
       }
       continue
     }
-    entityValues[field.name] = typeCheck(field.type, value, field.nullable)
+    entityValues[field.name] = typeCheck(field.type, value, field.nullable, field.values)
   }
   return entityValues
 }

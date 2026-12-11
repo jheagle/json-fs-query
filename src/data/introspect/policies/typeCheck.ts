@@ -16,8 +16,9 @@ export const fieldTypes = ['string', 'int', 'number', 'boolean', 'object', 'arra
  * @param type
  * @param value
  * @param nullable - Whether the field may hold null (the field definition's `nullable`).
+ * @param values - An enum field's allowed values (the field definition's `values`).
  */
-export const typeCheck = (type: string = 'string', value: any = undefined, nullable: boolean = false): any => {
+export const typeCheck = (type: string = 'string', value: any = undefined, nullable: boolean = false, values: string[] = []): any => {
   if (typeof value === 'undefined') {
     return value
   }
@@ -70,6 +71,12 @@ export const typeCheck = (type: string = 'string', value: any = undefined, nulla
     case 'array':
       if (!Array.isArray(value)) {
         throw new Error(`Value "${value}" is not a valid array`)
+      }
+      return value
+    case 'enum':
+      // One of the listed values, exactly (JFQ-22): MySQL strict mode rejects anything else
+      if (typeof value !== 'string' || !values.includes(value)) {
+        throw new Error(`Value "${value}" is not one of ${values.map(item => `'${item}'`).join(', ')}`)
       }
       return value
     default:

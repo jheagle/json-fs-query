@@ -112,7 +112,7 @@ const addField = async (entity: string, record: recordDefinition, added: fieldDe
   const rows = await rowsOf(record)
   for (const row of rows.filter(row => has(row.data, added.name))) {
     try {
-      typeCheck(added.type, row.data[added.name], added.nullable)
+      typeCheck(added.type, row.data[added.name], added.nullable, added.values)
     } catch (error) {
       throw new Error(`Can't add "${added.name}" to ${entity}: row ${row.fileName} already holds a value for it that doesn't fit (${(error as Error).message})`)
     }

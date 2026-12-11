@@ -7,6 +7,7 @@ export type fieldDefinition = {
   nullable?: boolean
   default?: any
   autoGenerate: boolean
+  values?: string[]
 }
 
 export type fieldProperties = {
@@ -17,6 +18,7 @@ export type fieldProperties = {
   useDefault?: boolean
   defaultValue?: any
   autoGenerate?: boolean
+  values?: string[]
 }
 
 /**
@@ -30,6 +32,7 @@ export type fieldProperties = {
  * @param properties.useDefault
  * @param properties.defaultValue
  * @param properties.autoGenerate
+ * @param properties.values - An enum's allowed values, in their sort order; stored only for an enum.
  */
 export const field = ({
   name = '',
@@ -38,7 +41,8 @@ export const field = ({
   nullable = false,
   useDefault = false,
   defaultValue = '',
-  autoGenerate = false
+  autoGenerate = false,
+  values = undefined
 }: fieldProperties = {}): fieldDefinition => {
   const returnField = {
     name,
@@ -51,6 +55,9 @@ export const field = ({
   }
   if (useDefault) {
     returnField['default'] = defaultValue
+  }
+  if (type === 'enum') {
+    returnField['values'] = values
   }
   return returnField
 }
