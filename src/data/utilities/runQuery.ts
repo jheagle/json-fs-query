@@ -19,7 +19,7 @@ import { retrieveRecord } from './retrieveRecord'
 import { getConditionIndexedList } from './getConditionIndexedList'
 import { isEntityProperty } from './parsers/isEntityProperty'
 import { splitEntityProperty } from './parsers/splitEntityProperty'
-import { fieldType } from './fieldType'
+import { fieldType, fieldValues } from './fieldType'
 import { conditionsOf } from './conditionTree'
 import { conditionEntities } from './conditionEntities'
 import { requireNode } from './requireNode'
@@ -42,6 +42,10 @@ const typeClauses = async (parsed, recordData) => {
       recordData[entity] = await retrieveRecord(entity)
     }
     clause.type = fieldType(recordData[entity], property)
+    if (clause.type === 'enum') {
+      // An enum sorts in its listed order, as in MySQL (JFQ-22)
+      clause.values = fieldValues(recordData[entity], property)
+    }
   }
 }
 

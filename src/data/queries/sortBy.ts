@@ -10,8 +10,19 @@ const presence = (data, property) => {
 }
 
 /**
+ * What a value sorts by: its place in the listed values for an enum (MySQL; a value not listed, from before the field
+ * was an enum, sorts first), else the value compared by its declared type.
+ * @param sortClause
+ * @param value
+ */
+const sortValue = (sortClause, value) => Array.isArray(sortClause.values)
+  ? sortClause.values.indexOf(value)
+  : compareAs(sortClause.type, value)
+
+/**
  * Sort by each clause in turn: missing, then null, then the values, compared by the field's declared type when the
- * clause has one (see compareAs), so a string field sorts as text ('10' before '9') and an int field as numbers.
+ * clause has one (see compareAs), so a string field sorts as text ('10' before '9') and an int field as numbers; an
+ * enum sorts in its listed order.
  * @param dataSet
  * @param sortClauses
  */
@@ -30,8 +41,8 @@ export const sortBy = (dataSet = [], sortClauses = []) => {
       }
       // Values compare by the declared type, so numeric ids in a string field sort as text ('10' before '9'). Loose so
       // '3' and 3 still tie in an untyped field, as do two nulls or two missing.
-      const valueA = compareAs(sortClause.type, a[property])
-      const valueB = compareAs(sortClause.type, b[property])
+      const valueA = sortValue(sortClause, a[property])
+      const valueB = sortValue(sortClause, b[property])
       // eslint-disable-next-line eqeqeq
       if (valueA == valueB) {
         continue

@@ -10,6 +10,14 @@ export const fieldType = (record: recordDefinition | undefined, property: string
   record?.definition?.find(field => field.name === property)?.type
 
 /**
+ * An enum field's values, in their listed order (the order it sorts in), or undefined for any other field.
+ * @param record
+ * @param property
+ */
+export const fieldValues = (record: recordDefinition | undefined, property: string): string[] | undefined =>
+  record?.definition?.find(field => field.name === property)?.values
+
+/**
  * The declared type of the value a key indexes: its field's type for a single-field key. A
  * multi-field key's value is a composite (see computeKeyValue), so it has no single declared type.
  * @param record

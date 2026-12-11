@@ -40,7 +40,7 @@ export const assertValidDefinition = (recordName: string, recordContent: recordD
       continue
     }
     try {
-      typeCheck(field.type, field['default'], field.nullable)
+      typeCheck(field.type, field['default'], field.nullable, field.values)
     } catch (err) {
       throw new Error(`Invalid default for field "${field.name}" of ${recordName}: ${(err as Error).message}`)
     }

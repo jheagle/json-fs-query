@@ -1,5 +1,5 @@
 import { fieldProperties } from '../../introspect/definitions/field'
-import { fieldMatch, nameMatch, nameSource, parseField } from './parseCreate'
+import { nameMatch, nameSource, parseFieldItem } from './parseCreate'
 import { unmaskStrings } from './maskStrings'
 import { startsQueryMatch } from './startsQuery'
 
@@ -34,11 +34,11 @@ const shown = (text: string): string => unmaskStrings(text.trim(), '\'')
  * @param text
  */
 const fieldSpec = (text: string): fieldProperties => {
-  const found = text.trim().match(fieldMatch)
-  if (!found) {
+  const field = parseFieldItem(text.trim())
+  if (!field) {
     throw new Error(`Expected a field (<name> <type> ...) in: ${shown(text)}`)
   }
-  return parseField(found)
+  return field
 }
 
 /**

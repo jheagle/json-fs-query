@@ -23,6 +23,9 @@ export const nameSource = '[a-z0-9_-]+'
 export const nameMatch: RegExp = new RegExp(`^${nameSource}$`, 'i')
 const numberMatch: RegExp = new RegExp(`^${numberSource}$`, 'i')
 export const fieldMatch: RegExp = new RegExp(`^(${nameSource})\\s+(${nameSource})((?:\\s[\\s\\S]*)?)$`, 'i')
+// `<name> enum('a', 'b') ...`: the values are masked strings by now (maskStrings)
+const enumFieldMatch: RegExp = new RegExp(`^(${nameSource})\\s+enum\\s*\\(([^()]*)\\)((?:\\s[\\s\\S]*)?)$`, 'i')
+const enumValueMatch: RegExp = new RegExp(`^${placeholderSource}$`)
 const primaryMatch: RegExp = /^primary\s+key\s*\(([^()]*)\)$/i
 const uniqueMatch: RegExp = /^unique\s*\(([^()]*)\)$/i
 const indexMatch: RegExp = /^index\s*\(([^()]*)\)$/i
@@ -135,16 +138,53 @@ const parseDefault = (token: string | undefined): any => {
 }
 
 /**
+ * An enum's values from inside its brackets: quoted strings, separated by commas, at least one, none twice.
+ * @param list
+ * @param name - The field, for the error message.
+ */
+const parseEnumValues = (list: string, name: string): string[] => {
+  const parts = list.split(',').map(part => part.trim())
+  const values = parts.map(part => part.match(enumValueMatch))
+  if (values.some(value => !value)) {
+    throw new Error(`Field "${name}" is an enum: list its values as quoted strings, e.g. enum('new', 'paid')`)
+  }
+  const strings = values.map(value => fromPlaceholder(value[1]))
+  if (new Set(strings).size !== strings.length) {
+    throw new Error(`Field "${name}" lists the same enum value twice`)
+  }
+  return strings
+}
+
+/**
+ * One field item as written in create or alter: `<name> <type> ...` or `<name> enum('a', 'b') ...`; null when it
+ * isn't written as a field at all.
+ * @param item
+ */
+export const parseFieldItem = (item: string): fieldProperties | null => {
+  const enumFound = item.match(enumFieldMatch)
+  if (enumFound) {
+    const [, name, list, rest] = enumFound
+    return parseField([item, name, 'enum', rest] as unknown as RegExpMatchArray, parseEnumValues(list, name))
+  }
+  const found = item.match(fieldMatch)
+  return found ? parseField(found) : null
+}
+
+/**
  * One field: `<name> <type> [optional] [null | not null] [auto] [default <value>]`, the modifiers in any order.
  * @param found - The field's fieldMatch match.
+ * @param values - An enum's values (from parseFieldItem); an enum without them is an error.
  */
-export const parseField = (found: RegExpMatchArray): fieldProperties => {
+export const parseField = (found: RegExpMatchArray, values: string[] | undefined = undefined): fieldProperties => {
   const [item, name, typeName, rest] = found
   const type = typeName.toLowerCase()
-  if (!fieldTypes.includes(type)) {
+  if (type === 'enum' && !values) {
+    throw new Error(`Field "${name}" is an enum: list its values, e.g. enum('new', 'paid')`)
+  }
+  if (type !== 'enum' && !fieldTypes.includes(type)) {
     throw new Error(`Unknown type "${typeName}" for field "${name}" (expected ${fieldTypes.join(', ')})`)
   }
-  const field: fieldProperties = { name, type, optional: false, autoGenerate: false }
+  const field: fieldProperties = Object.assign({ name, type, optional: false, autoGenerate: false }, values ? { values } : {})
   const seen = new Set()
   const once = (modifier: string) => {
     if (seen.has(modifier)) {
@@ -285,11 +325,10 @@ export const parseCreate = (query: string): ParsedCreateQuery => {
         keys.push(key)
         continue
       }
-      const found = item.match(fieldMatch)
-      if (!found) {
+      const field = parseFieldItem(item)
+      if (!field) {
         throw new Error(`Expected a field (<name> <type> ...) or a key in: ${shown(item)}`)
       }
-      const field = parseField(found)
       if (definition.some(existing => existing.name === field.name)) {
         throw new Error(`Field "${field.name}" is given twice`)
       }

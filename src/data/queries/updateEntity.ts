@@ -208,7 +208,7 @@ const applyFieldTypes = (record: recordDefinition, values: Object): Object => {
     if (Object.prototype.hasOwnProperty.call(typedValues, field.name)) {
       typedValues[field.name] = typedValues[field.name] === null && field.optional && !field.nullable
         ? undefined
-        : typeCheck(field.type, typedValues[field.name], field.nullable)
+        : typeCheck(field.type, typedValues[field.name], field.nullable, field.values)
     }
   }
   return typedValues

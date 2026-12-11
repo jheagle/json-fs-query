@@ -13,6 +13,7 @@ export const compareAs = (type: string | undefined, value: any): any => {
   }
   switch (type) {
     case 'string':
+    case 'enum':
       return typeof value === 'object' ? value : String(value)
     case 'int': {
       const coerced = Number(value)

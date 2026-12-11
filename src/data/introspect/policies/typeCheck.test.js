@@ -102,4 +102,22 @@ describe('typeCheck', () => {
       expect(() => typeCheck('int', 'x', true)).toThrow('Value "x" is not a valid int')
     })
   })
+
+  describe('enum', () => {
+    const values = ['new', 'paid', 'shipped']
+
+    test('takes one of the listed values', () => {
+      expect(typeCheck('enum', 'paid', false, values)).toBe('paid')
+    })
+
+    test('rejects anything else, a different case included', () => {
+      expect(() => typeCheck('enum', 'lost', false, values)).toThrow('Value "lost" is not one of \'new\', \'paid\', \'shipped\'')
+      expect(() => typeCheck('enum', 'PAID', false, values)).toThrow('is not one of')
+      expect(() => typeCheck('enum', 1, false, values)).toThrow('is not one of')
+    })
+
+    test('keeps a null for a nullable field', () => {
+      expect(typeCheck('enum', null, true, values)).toBeNull()
+    })
+  })
 })

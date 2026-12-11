@@ -492,6 +492,18 @@ The result is the new record's definition, as from `create()`. Creating a record
 with `if not exists` it is left as it is and the result is `null`. A foreign key's record and field must exist
 already (or be the record being created).
 
+### Enums: `enum('a', 'b')`
+
+A field can be limited to a list of strings, as in MySQL:
+
+```sql
+create orders (_id int, status enum('new', 'paid', 'shipped') default 'new', primary key (_id));
+```
+
+Any value not in the list (a different case included) is an error on insert, update, a default, or `alter ... add`.
+An enum compares as text in `where`, and `sort` follows the listed order (`new`, `paid`, `shipped`), not the
+alphabet. `describe` shows the values on the field (`values: ['new', 'paid', 'shipped']`).
+
 ### Dropping, describing and listing records: `drop`, `describe`, `show records`
 
 ```sql
