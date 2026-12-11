@@ -14,7 +14,8 @@ export const compareAs = (type: string | undefined, value: any): any => {
   switch (type) {
     case 'string':
       return typeof value === 'object' ? value : String(value)
-    case 'int': {
+    case 'int':
+    case 'number': {
       const coerced = Number(value)
       return Number.isNaN(coerced) ? value : coerced
     }
@@ -31,7 +32,7 @@ export const compareAs = (type: string | undefined, value: any): any => {
   }
 }
 
-export const comparableTypes = ['string', 'int', 'boolean']
+export const comparableTypes = ['string', 'int', 'number', 'boolean']
 
 /**
  * Whether two values are equal for a field of the given declared type: both are normalized to

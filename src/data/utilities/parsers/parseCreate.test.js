@@ -132,7 +132,7 @@ describe('parseCreate', () => {
   describe('errors', () => {
     test.each([
       ['create t', 'Expected: create [if not exists] <name> (<fields and keys>)'],
-      ['create t (a strng)', 'Unknown type "strng" for field "a" (expected string, int, boolean, object, array)'],
+      ['create t (a strng)', 'Unknown type "strng" for field "a" (expected string, int, number, boolean, object, array)'],
       ['create t (a)', 'Expected a field (<name> <type> ...) or a key in: a'],
       ['create t (a string,)', 'Empty item in the field list (an extra comma?)'],
       ['create t (a string, a int)', 'Field "a" is given twice'],
