@@ -37,6 +37,9 @@ const readCondition = (match: RegExpMatchArray): ParsedCondition => {
   if (value === null) {
     throw new Error(`\`${property} ${comparator} null\` never matches (null equals nothing, as in SQL): use \`${property} is null\` or \`${property} is not null\``)
   }
+  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    throw new Error(`\`${property} ${comparator}\` can't compare an object: objects can be stored, not matched in where`)
+  }
   if (comparator === 'between' && Array.isArray(value) && value.includes(null)) {
     throw new Error(`\`${property} between\` can't have a null bound: it would never match`)
   }

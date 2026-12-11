@@ -245,6 +245,17 @@ read exercises where name in ['bench press', "farmer's walk"]
 insert routines values days = ['mon', 'thu'], sets = [[3, 10], [3, 8]]
 ```
 
+### Objects
+
+Objects are JSON, with their keys quoted (either quote), and can hold strings, numbers, arrays and other objects.
+They can be stored in `values`, `set` and defaults, but not matched in `where` (an object there is an error):
+
+```sql
+insert settings values _id = 1, prefs = {"units": 'kg', "plates": {"bar": 45, "steps": [2.5, 5]}}
+update settings set prefs = {"units": 'lb'} where _id = 1
+create settings (_id int, prefs object default {}, primary key (_id))
+```
+
 ### Comments
 
 `-- to the end of the line` and `/* anything, over several lines */`. A `--` starts a comment only at the start of a
@@ -475,7 +486,7 @@ A field is `<name> <type>`, then any of these, in any order:
 | `optional` | may be left out (see "Fields" above) |
 | `null` / `not null` | may hold `null` / may not (the default) |
 | `auto` | a UUID is generated on insert for a row that leaves the field out (or gives `null`); a value given for it is kept, as MySQL keeps an explicit `AUTO_INCREMENT` value, and still has to be unique when the field is a key. The type must be `string` |
-| `default <value>` | used when the field is left out: a string, a number, an array, `null`, `true` or `false` (so an `object` field can only default to `null` here; `create()` takes any default) |
+| `default <value>` | used when the field is left out: a string, a number, an array, an object, `null`, `true` or `false` |
 
 The types are `string`, `int`, `number`, `boolean`, `object` and `array`; any other is an error. `int` holds whole
 numbers up to `Number.MAX_SAFE_INTEGER`; `number` holds any finite number, fractions included (`102.5`, `-0.75`,
