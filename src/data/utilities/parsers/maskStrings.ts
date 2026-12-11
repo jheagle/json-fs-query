@@ -91,16 +91,17 @@ const arrayJson = (text: string): string => {
       return value
     }))
   } catch (e) {
-    throw new Error(`Invalid array ${unmaskStrings(text, '\'')}: ${(e as Error).message}`)
+    throw new Error(`Invalid ${text.startsWith('{') ? 'object' : 'array'} ${unmaskStrings(text, '\'')}: ${(e as Error).message}`)
   }
 }
 
 /**
- * Replace every array (outermost brackets only, so a nested array stays inside its parent) with a placeholder holding
- * its JSON, so that the find* parsers never have to find where an array ends, and nothing inside one (a `.`, a `]`,
- * a keyword) can be matched by them. Run it on the output of maskStrings, where no `[` or `]` is inside a string.
+ * Replace every array and object literal (outermost brackets only, so a nested one stays inside its parent) with a
+ * placeholder holding its JSON, so that the find* parsers never have to find where one ends, and nothing inside one (a
+ * `.`, a `]`, a keyword) can be matched by them. Run it on the output of maskStrings, where no bracket is inside a
+ * string.
  * @param masked
- * @throws {Error} For an array which is not valid JSON once its strings are put back.
+ * @throws {Error} For an array or object which is not valid JSON once its strings are put back.
  */
 export const maskArrays = (masked: string): string => {
   let result = ''
@@ -108,12 +109,14 @@ export const maskArrays = (masked: string): string => {
   let start = 0
   for (let index = 0; index < masked.length; index++) {
     const char = masked[index]
-    if (char === '[') {
+    // An object literal `{...}` is masked the same way (JFQ-23): JSON, its keys quoted. scanQuery has already checked
+    // that every bracket closes the one it opened, so one count serves both kinds
+    if (char === '[' || char === '{') {
       if (depth === 0) {
         start = index
       }
       depth++
-    } else if (char === ']' && depth > 0) {
+    } else if ((char === ']' || char === '}') && depth > 0) {
       depth--
       if (depth === 0) {
         result += `\u0001${toHex(arrayJson(masked.slice(start, index + 1)))}\u0001`

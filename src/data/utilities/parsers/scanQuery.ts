@@ -1,6 +1,6 @@
 export type QuoteChar = '\'' | '"'
 
-export type BracketChar = '[' | '('
+export type BracketChar = '[' | '(' | '{'
 
 export type ScannedString = {
   // Index of the opening quote
@@ -47,7 +47,7 @@ export type ScannedQuery = {
 
 const escapes: { [char: string]: string } = { n: '\n', t: '\t' }
 
-const closers: { [char: string]: BracketChar } = { ']': '[', ')': '(' }
+const closers: { [char: string]: BracketChar } = { ']': '[', ')': '(', '}': '{' }
 
 /**
  * Walk a query once, left to right, finding its strings, comments and the `;` between statements.
@@ -124,7 +124,7 @@ export const scanQuery = (text: string = ''): ScannedQuery => {
       continue
     }
 
-    if (char === '[' || char === '(') {
+    if (char === '[' || char === '(' || char === '{') {
       brackets.push(char)
     } else if (closers[char]) {
       if (brackets[brackets.length - 1] === closers[char]) {
