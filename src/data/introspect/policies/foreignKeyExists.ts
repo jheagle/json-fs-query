@@ -1,7 +1,7 @@
 import { retrieveRecords } from '../../utilities/retrieveRecords'
 import { where } from '../../queries/where'
 import { retrieveRecord } from '../../utilities/retrieveRecord'
-import { fieldType } from '../../utilities/fieldType'
+import { wholeValueType } from '../../utilities/fieldType'
 import { indexHas } from '../../utilities/indexHas'
 
 /**
@@ -19,6 +19,6 @@ export const foreignKeyExists = async (entity: string, property: string, value: 
     return found
   }
   const records = await retrieveRecords(entity)
-  const type = fieldType(await retrieveRecord(entity), property)
+  const type = wholeValueType(await retrieveRecord(entity), property)
   return where(records, { property, comparator: '=', value, type }).length > 0
 }

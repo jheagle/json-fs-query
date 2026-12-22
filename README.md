@@ -236,7 +236,7 @@ A whole number past 9007199254740991 (`Number.MAX_SAFE_INTEGER`), however it is 
 ### Arrays
 
 Arrays are JSON-style, and their strings can use either quote. They can be nested, and are used by `in` and
-`between`, or stored as a value:
+`between`, or stored as a value (see Array fields for matching those):
 
 ```sql
 read workouts where exercise_id in [3, 5, 8]
@@ -307,8 +307,25 @@ every branch is indexed. A `not` reads every row.
 Conditions compare by the field's declared type, whatever type the stored value or the literal has: in a `string`,
 `int` or `number` field, `'3'` and `3` are equal. Ordering (`>`, `>=`, `<`, `<=`, `between`) and `sort` follow it too: a
 `string` field orders as text, so `'10'` comes before `'9'` (even ids stored as numbers), and an `int` or `number` field as
-numbers. A field with no declared type, or an `object` or `array` one, compares the stored values as they are.
+numbers. A field with no declared type, or an `object` one, compares the stored values as they are.
 `like` only matches values stored as text.
+
+### Array fields
+
+A field declared `array` matches when any of its elements does, as in MongoDB:
+
+| Condition | Matches when |
+|---|---|
+| `where tags = 'red'` | any element is `'red'` |
+| `where tags = ['red', 'blank']` | the array is exactly this, in this order |
+| `where tags != 'red'` | no element is `'red'` (an empty array matches) |
+| `where tags in ['red', 'blue']` | any element is in the list |
+| `where sizes > 20` | any element is above 20 (also `>=`, `<`, `<=`) |
+| `where sizes between [15, 25]` | one element is inside both ends |
+
+Elements compare by value and type, so `5` doesn't match `'5'`. `where sizes > 15 and sizes < 25` is two conditions, and
+a different element can meet each; use `between` for one element in the range. These conditions read every row, even when
+the field has an index.
 
 ### Null and missing fields
 

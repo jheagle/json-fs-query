@@ -1,3 +1,4 @@
+import { arrayMatches } from '../utilities/arrayMatches'
 import { compareAs, sameValue } from '../utilities/compareAs'
 import { ConditionNode, isCondition } from '../utilities/conditionTree'
 
@@ -21,6 +22,8 @@ export type Truth = boolean | null
  * Equality (=, !=, <>, in) compares by the field's declared type when given one (see sameValue), so
  * '3' and 3 match in a string or int field. Ordering (>, >=, <, <=, between) compares by it too (see compareAs): a
  * string field orders as text ('10' < '9'), an int field as numbers. like compares the raw values.
+ *
+ * A field declared array matches when any of its elements does (see arrayMatches).
  *
  * Null and missing are their own cases, as in SQL: a comparison on a field that is null or missing is unknown (null),
  * neither true nor false, so it matches nothing (not even `!=`) and `not` doesn't turn it into a match. A null never
@@ -50,6 +53,10 @@ const makeCondition = (data, property, comparator, value, type = undefined): Tru
     return null
   }
   const dataValue = data[property]
+  // Bad lists and null in them are handled below, the same for every type
+  if (type === 'array' && !['in', 'between'].includes(comparator)) {
+    return arrayMatches(dataValue, comparator, value) ?? false
+  }
   const typedValue = compareAs(type, dataValue)
   switch (comparator) {
     case '=':
@@ -69,7 +76,7 @@ const makeCondition = (data, property, comparator, value, type = undefined): Tru
       if (!Array.isArray(value)) {
         return false
       }
-      if (type ? value.some(item => item !== null && sameValue(type, dataValue, item)) : value.includes(dataValue)) {
+      if (type === 'array' ? arrayMatches(dataValue, comparator, value) : type ? value.some(item => item !== null && sameValue(type, dataValue, item)) : value.includes(dataValue)) {
         return true
       }
       // SQL: `x in [1, null]` is x = 1 or x = null, so with no match it's unknown (not false), and not (...) keeps nothing
@@ -82,6 +89,9 @@ const makeCondition = (data, property, comparator, value, type = undefined): Tru
       // A null bound would act as 0 in >= / <=: it bounds nothing, so the result is unknown (the parser refuses it)
       if (value.includes(null)) {
         return null
+      }
+      if (type === 'array') {
+        return arrayMatches(dataValue, comparator, value)
       }
       return typedValue >= compareAs(type, value[0]) && typedValue <= compareAs(type, value[1])
     case 'like':

@@ -10,6 +10,17 @@ export const fieldType = (record: recordDefinition | undefined, property: string
   record?.definition?.find(field => field.name === property)?.type
 
 /**
+ * The type to compare a field by when checking keys: whole values, so an array doesn't have a value just because one of its
+ * elements does, as it would in a where clause (see arrayMatches).
+ * @param record
+ * @param property
+ */
+export const wholeValueType = (record: recordDefinition | undefined, property: string): string | undefined => {
+  const type = fieldType(record, property)
+  return type === 'array' ? undefined : type
+}
+
+/**
  * An enum field's values, in their listed order (the order it sorts in), or undefined for any other field.
  * @param record
  * @param property
