@@ -18,12 +18,24 @@ import { selectFields } from '../queries/selectFields'
 import { retrieveRecord } from './retrieveRecord'
 import { getConditionIndexedList } from './getConditionIndexedList'
 import { isEntityProperty } from './parsers/isEntityProperty'
+import { parseNumber } from './parsers/parseLiteralValue'
 import { splitEntityProperty } from './parsers/splitEntityProperty'
+import { exactTypes } from './compareAs'
 import { fieldType, fieldValues } from './fieldType'
 import { conditionsOf } from './conditionTree'
 import { conditionEntities } from './conditionEntities'
 import { requireNode } from './requireNode'
 import { assertKnownFields } from './knownFields'
+
+/**
+ * A number that a JavaScript number may not hold exactly, as a field of this type takes it: its text for a decimal or
+ * bigint, or else the nearest number.
+ * @param type
+ * @param text - The number as written in the query (see longNumberText).
+ * @throws {Error} For a whole number past Number.MAX_SAFE_INTEGER, for any other type (see parseNumber).
+ */
+const exactNumber = (type: string | undefined, text: string): string | number =>
+  exactTypes.includes(type) ? text : parseNumber(text)
 
 /**
  * Give each condition and sort clause its field's declared type, so where and sortBy compare by it
@@ -42,8 +54,8 @@ const typeClauses = async (parsed, recordData) => {
       recordData[entity] = await retrieveRecord(entity)
     }
     clause.type = fieldType(recordData[entity], property)
-    if (clause.type === 'decimal' && clause.text) {
-      clause.value = clause.text
+    if (clause.text) {
+      clause.value = exactNumber(clause.type, clause.text)
     }
     if (clause.type === 'enum') {
       // An enum sorts in its listed order, as in MySQL (JFQ-22)
@@ -53,7 +65,7 @@ const typeClauses = async (parsed, recordData) => {
 }
 
 /**
- * Give each decimal field written its number as it is in the query, when reading it as a number lost digits.
+ * Give each field written its number as the field's type takes it, where a JavaScript number may not hold it exactly.
  * @param parsed
  * @param record
  */
@@ -61,9 +73,7 @@ const useLongNumbers = (parsed, record) => {
   const rows = parsed.command === 'update' ? [parsed.updateValues] : parsed.insertValues
   parsed.longNumbers?.forEach((texts, position) => {
     for (const name of Object.keys(texts)) {
-      if (fieldType(record, name) === 'decimal') {
-        rows[position][name] = texts[name]
-      }
+      rows[position][name] = exactNumber(fieldType(record, name), texts[name])
     }
   })
 }

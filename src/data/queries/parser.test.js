@@ -606,18 +606,19 @@ describe('parser', () => {
       expect(() => parser(`read t where n = ${written}`)).toThrow('Failed to interpret')
     })
 
-    test('refuses a whole number too large to store exactly, wherever it is written', () => {
-      for (const query of [
-        'insert t values n = 9007199254740993',
-        'update t set n = -9007199254740993',
-        'read t where n = 12345678901234567890',
-        'read t where n in [1, 9007199254740993]',
-        'read t where n = 9007199254740993.0',
-        'read t where n = 9007199254740993e0',
-        'read t where n = 90071992547409930e-1',
-        'insert t values s = 1e20',
-        'create t (a string default 9007199254740993.0)'
-      ]) {
+    test('keeps a whole number too large to store exactly as text, for the field type to decide', () => {
+      const long = '9007199254740993'
+      expect(only(`insert t values n = ${long}, m = 1`)).toMatchObject({ insertValues: [{ n: long, m: 1 }], longNumbers: [{ n: long }] })
+      expect(only(`insert t values (n = 1), (n = ${long})`).longNumbers).toEqual([{}, { n: long }])
+      expect(only(`update t set n = -${long}`)).toMatchObject({ updateValues: { n: `-${long}` }, longNumbers: [{ n: `-${long}` }] })
+      expect(only(`update t set n = ${long}, n = 1`).longNumbers).toBe(undefined)
+      for (const text of [long, `${long}.0`, `${long}e0`, '90071992547409930e-1', '1e20']) {
+        expect(only(`read t where n = ${text}`).where).toEqual({ property: 'n', comparator: '=', value: text, text })
+      }
+    })
+
+    test('refuses one in a list or a default of another type, and any number past a double', () => {
+      for (const query of ['read t where n in [1, 9007199254740993]', 'create t (a string default 9007199254740993.0)']) {
         expect(() => parser(query)).toThrow('too large to store exactly')
       }
       expect(() => parser('read t where n = 1e999')).toThrow('1e999 is too large')

@@ -83,7 +83,7 @@ merge copies one matching row's fields onto each row, named entity.field.
 
 Types: string, int, number, boolean, object, array, enum('a', 'b'), date (YYYY-MM-DD),
   timestamp (ISO 8601 with an offset, stored in UTC),
-  decimal(precision, scale) (exact, stored as text)
+  decimal(precision, scale) (exact, stored as text), bigint (64-bit, stored as text)
 Modifiers: optional, null / not null, auto (a generated id, string only), default <value>
   (default today for a date, default now for a timestamp)
 Keys: primary key (a), unique (a), index (a, b), foreign key (a) references other (b)

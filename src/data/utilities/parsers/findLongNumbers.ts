@@ -1,10 +1,10 @@
 import { longNumberText } from './parseLiteralValue'
 
-/** The text of each number that loses digits when read, by field (see longNumberText). */
+/** The text of each number that a JavaScript number may not hold exactly, by field (see longNumberText). */
 export type LongNumbers = { [field: string]: string }
 
 /**
- * The numbers in one row's assignments that lose digits when read, as written. As with the values, a field given twice
+ * The numbers in one row's assignments that may not be exact once read, as written. As with the values, a field given twice
  * keeps the last.
  * @param assignments - Matches with the field in group 1 and the literal's groups from 3.
  */

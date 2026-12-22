@@ -231,8 +231,8 @@ update workouts set weight = 102.5 where _id = 4
 ```
 
 A whole number past 9007199254740991 (`Number.MAX_SAFE_INTEGER`), however it is written (`1e20`,
-`9007199254740993.0`), is an error rather than being stored rounded: quote it to keep it as text. A fraction is stored as the nearest double, as in JSON;
-a `decimal` field keeps every digit.
+`9007199254740993.0`), is an error rather than being stored rounded: quote it to keep it as text. A fraction is stored as the nearest double, as in JSON.
+`decimal` and `bigint` fields take both, and keep every digit.
 
 ### Arrays
 
@@ -306,9 +306,9 @@ every branch is indexed. A `not` reads every row.
 ### Comparing by the field's type
 
 Conditions compare by the field's declared type, whatever type the stored value or the literal has: in a `string`,
-`int`, `number` or `decimal` field, `'3'` and `3` are equal. Ordering (`>`, `>=`, `<`, `<=`, `between`) and `sort` follow it too: a
-`string` field orders as text, so `'10'` comes before `'9'` (even ids stored as numbers), and an `int`, `number` or `decimal` field as
-numbers. A field with no declared type, or an `object` one, compares the stored values as they are.
+`int`, `number`, `decimal` or `bigint` field, `'3'` and `3` are equal. Ordering (`>`, `>=`, `<`, `<=`, `between`) and `sort` follow it too: a
+`string` field orders as text, so `'10'` comes before `'9'` (even ids stored as numbers), and an `int`, `number`, `decimal` or `bigint` field
+as numbers. A field with no declared type, or an `object` one, compares the stored values as they are.
 `like` only matches values stored as text.
 
 ### Array fields
@@ -506,7 +506,7 @@ A field is `<name> <type>`, then any of these, in any order:
 | `auto` | a UUID is generated on insert for a row that leaves the field out (or gives `null`); a value given for it is kept, as MySQL keeps an explicit `AUTO_INCREMENT` value, and still has to be unique when the field is a key. The type must be `string` |
 | `default <value>` | used when the field is left out: a string, a number, an array, an object, `null`, `true` or `false`; also `today` for a `date` and `now` for a `timestamp` (see Dates and times) |
 
-The types are `string`, `int`, `number`, `decimal(...)`, `boolean`, `date`, `timestamp`, `object`, `array` and `enum(...)`;
+The types are `string`, `int`, `number`, `decimal(...)`, `bigint`, `boolean`, `date`, `timestamp`, `object`, `array` and `enum(...)`;
 any other is an error. `int` holds whole numbers up to `Number.MAX_SAFE_INTEGER`; `number` holds any finite number, fractions included
 (`102.5`, `-0.75`, `2.5e-4`), stored as the nearest double, as in JSON.
 
@@ -540,10 +540,26 @@ read orders where total = 12.5 sort total desc;
 - **Compared and sorted by value**, to the last digit: `12.5`, `'12.5'` and `'12.50'` are the same.
 - `decimal` alone is `decimal(10, 0)`. The most is 65 digits, with 30 after the point.
 - **Quote numbers with more than 15 digits** inside an `in` or `between` list, or pass them as text to the functions:
-  they are read as JavaScript numbers first, which would round them. Elsewhere in a query a fraction of any length is
-  exact, and a whole number that is too long is an error until it is quoted.
+  they are read as JavaScript numbers first, which would round them. Elsewhere in a query a number of any length is
+  exact.
 
 With `create()`, give the field `type: 'decimal', precision: 10, scale: 2`.
+
+### Large whole numbers: `bigint`
+
+For whole numbers an `int` can't hold exactly, such as ids from another system. The range is MySQL's signed `BIGINT`,
+-9223372036854775808 to 9223372036854775807:
+
+```sql
+create posts (_id bigint, title string, primary key (_id));
+insert posts values _id = 9007199254740993, title = 'Exact';
+read posts where _id = 9007199254740993;   -- _id is '9007199254740993'
+```
+
+- **Stored as text**, so every digit stays. `BigInt(row._id)` gives a number to calculate with.
+- **Compared and sorted by value**: `5`, `'5'` and `'005'` are the same, and `'10'` comes after `'9'`.
+- A fraction or a value out of range is an error.
+- Inside an `in` or `between` list, quote a number past 9007199254740991. The functions take it as text or a `BigInt`.
 
 ### Dates and times: `date`, `timestamp`
 
