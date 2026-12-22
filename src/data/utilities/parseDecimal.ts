@@ -16,7 +16,7 @@ const maxExponent = 400
  * @returns Undefined when it isn't a number.
  */
 export const readDecimal = (value: any): decimalParts | undefined => {
-  const found = ['number', 'string'].includes(typeof value) ? String(value).trim().match(decimalMatch) : null
+  const found = ['number', 'bigint', 'string'].includes(typeof value) ? String(value).trim().match(decimalMatch) : null
   const exponent = Number(found?.[3] ?? 0)
   if (!found || Math.abs(exponent) > maxExponent) {
     return undefined

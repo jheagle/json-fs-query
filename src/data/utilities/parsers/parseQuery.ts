@@ -56,7 +56,7 @@ export type ParsedQuery = {
   selectClauses: ParsedSelect[]
   insertValues: ParsedInsertRow[]
   updateValues: ParsedUpdateValues
-  // Per row, the numbers written with more digits than a number holds; only when there are any
+  // Per row, the numbers a JavaScript number may not hold exactly, as written; only when there are any
   longNumbers?: LongNumbers[]
   // The where clause as a tree (see ConditionNode); undefined when the query has none
   where: ConditionNode | undefined

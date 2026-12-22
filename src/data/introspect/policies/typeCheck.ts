@@ -1,3 +1,4 @@
+import { maxBigint, minBigint, parseBigint } from '../../utilities/parseBigint'
 import { parseDate } from '../../utilities/parseDate'
 import { defaultSize, fitDecimal, readDecimal } from '../../utilities/parseDecimal'
 import { parseTimestamp } from '../../utilities/parseTimestamp'
@@ -5,7 +6,7 @@ import { parseTimestamp } from '../../utilities/parseTimestamp'
 /**
  * The type names typeCheck knows. The create statement accepts only these; create() accepts any name (see below).
  */
-export const fieldTypes = ['string', 'int', 'number', 'decimal', 'boolean', 'date', 'timestamp', 'object', 'array']
+export const fieldTypes = ['string', 'int', 'number', 'decimal', 'bigint', 'boolean', 'date', 'timestamp', 'object', 'array']
 
 /**
  * Validate (and where sensible, coerce) a value against a field's declared type. Runs only
@@ -69,6 +70,20 @@ export const typeCheck = (type: string = 'string', value: any = undefined, nulla
         throw new Error(`Value "${value}" is too large for decimal(${precision}, ${scale}): it has room for ${precision - scale} digit(s) before the point`)
       }
       return fitted
+    }
+    case 'bigint': {
+      const whole = parseBigint(value)
+      if (typeof whole === 'undefined') {
+        throw new Error(`Value "${value}" is not a valid bigint`)
+      }
+      // A number past Number.MAX_SAFE_INTEGER may already be rounded
+      if (typeof value === 'number' && !Number.isSafeInteger(value)) {
+        throw new Error(`Value "${value}" is too large to be exact as a number: give it as text or a BigInt`)
+      }
+      if (BigInt(whole) < minBigint || BigInt(whole) > maxBigint) {
+        throw new Error(`Value "${value}" is out of range for a bigint (${minBigint} to ${maxBigint})`)
+      }
+      return whole
     }
     case 'boolean':
       if (typeof value === 'boolean') {

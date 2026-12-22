@@ -2,6 +2,7 @@ import { fieldProperties } from '../../introspect/definitions/field'
 import { keyProperties } from '../../introspect/definitions/key'
 import { fieldTypes } from '../../introspect/policies/typeCheck'
 import { arraySource, fromPlaceholder, placeholderSource, unmaskStrings } from './maskStrings'
+import { exactTypes } from '../compareAs'
 import { numberSource, parseNumber } from './parseLiteralValue'
 import { startsQueryMatch } from './startsQuery'
 
@@ -243,7 +244,7 @@ export const parseField = (found: RegExpMatchArray, values: string[] | undefined
     } else if (token === 'default') {
       once('default')
       field.useDefault = true
-      field.defaultValue = parseDefaultClock(tokens[++i], type, name) ?? (type === 'decimal' && numberMatch.test(tokens[i]) ? tokens[i] : parseDefault(tokens[i]))
+      field.defaultValue = parseDefaultClock(tokens[++i], type, name) ?? (exactTypes.includes(type) && numberMatch.test(tokens[i]) ? tokens[i] : parseDefault(tokens[i]))
     } else {
       throw new Error(`Unrecognized "${shown(tokens[i])}" for field "${name}" in: ${shown(item)}`)
     }

@@ -28,6 +28,7 @@ export const compareAs = (type: string | undefined, value: any): any => {
       return Number.isNaN(coerced) ? value : coerced
     }
     case 'decimal':
+    case 'bigint':
       // By every digit, so 12.5 and '12.50' are the same and long ones aren't rounded
       return decimalKey(value) ?? value
     case 'boolean':
@@ -43,7 +44,10 @@ export const compareAs = (type: string | undefined, value: any): any => {
   }
 }
 
-export const comparableTypes = ['string', 'int', 'number', 'decimal', 'boolean', 'date', 'timestamp']
+// Stored as text and compared by every digit, so a number written in a query is used as written (see exactNumber)
+export const exactTypes = ['decimal', 'bigint']
+
+export const comparableTypes = ['string', 'int', 'number', 'decimal', 'bigint', 'boolean', 'date', 'timestamp']
 
 /**
  * Whether two values are equal for a field of the given declared type: both are normalized to

@@ -12,7 +12,7 @@ export type ParsedCondition = {
   value: ConditionValue
   // The field's declared type, resolved from its record when the condition runs (see where)
   type?: string
-  // The number as written, when the value has fewer digits (see longNumberText)
+  // The number as written, when a number may not hold it exactly (see longNumberText)
   text?: string
 }
 
