@@ -81,6 +81,12 @@ describe('jfsq mcp', () => {
     expect(after).toEqual(before)
   })
 
+  test('a read-only server can suggest a schema', async () => {
+    const client = await connect()
+    const result = json(await client.callTool({ name: 'query', arguments: { query: 'infer schema muscles' } }))
+    expect(result.create).toMatch(/^create muscles \(/)
+  })
+
   test('with --allow-writes, query can change data', async () => {
     const client = await connect({ allowWrites: true })
     const [before] = await query('read muscles')
@@ -120,6 +126,6 @@ describe('jfsq mcp', () => {
     expect(result.total).toBe(all.length)
     expect(result.note).toContain(`first 2 of ${all.length}`)
     expect(MAX_ROWS).toBe(200)
-    expect(READ_COMMANDS).toEqual(['read', 'show', 'describe', 'show databases'])
+    expect(READ_COMMANDS).toEqual(['read', 'show', 'describe', 'infer schema', 'show databases'])
   })
 })

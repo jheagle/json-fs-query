@@ -125,6 +125,15 @@ For databases, see /help database`
 
   describe workouts;`
   },
+  infer: {
+    summary: 'suggest fields for a record, from its rows',
+    text: `infer schema <record>
+
+Gives the fields its rows fit, the same as a create statement, and the fields it couldn't
+tell a type for (unclear). It changes nothing, and doesn't suggest keys, decimal or bigint.
+
+  infer schema workouts;`
+  },
   show: {
     summary: 'show records, show databases',
     text: `show records      the name of every record, in the order they were created
