@@ -2,7 +2,7 @@ import { readJson } from '../storage'
 import { where } from '../queries/where'
 import { retrieveRecord } from './retrieveRecord'
 import { isSingleFieldKey } from './isSingleFieldKey'
-import { fieldType } from './fieldType'
+import { wholeValueType } from './fieldType'
 
 /**
  * Whether any row of `entity` has `property` = `value` (compared by the field's declared type, as where does: a null
@@ -30,6 +30,6 @@ export const indexHas = async (entity: string, property: string, value: any): Pr
   } catch (err) {
     return undefined
   }
-  return where(index, { property: 'value', comparator: '=', value, type: fieldType(record, property) })
+  return where(index, { property: 'value', comparator: '=', value, type: wholeValueType(record, property) })
     .some(entry => Array.isArray(entry.record) && entry.record.length > 0)
 }

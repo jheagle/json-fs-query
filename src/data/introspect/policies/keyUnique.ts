@@ -1,7 +1,7 @@
 import { retrieveRecords } from '../../utilities/retrieveRecords'
 import { where } from '../../queries/where'
 import { retrieveRecord } from '../../utilities/retrieveRecord'
-import { fieldType } from '../../utilities/fieldType'
+import { wholeValueType } from '../../utilities/fieldType'
 import { indexHas } from '../../utilities/indexHas'
 
 /**
@@ -28,7 +28,7 @@ export const keyUnique = async (entity, references = [], checkKeys = []) => {
   let records = await retrieveRecords(entity)
   const record = await retrieveRecord(entity)
   for (let i = 0; i < references.length; i++) {
-    records = where(records, { property: references[i], comparator: '=', value: checkKeys[i], type: fieldType(record, references[i]) })
+    records = where(records, { property: references[i], comparator: '=', value: checkKeys[i], type: wholeValueType(record, references[i]) })
   }
   return !records.length
 }

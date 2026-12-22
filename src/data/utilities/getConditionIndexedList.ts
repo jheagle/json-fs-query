@@ -24,7 +24,7 @@ const conditionField = (condition: ParsedCondition, mainEntity: string): { entit
   isEntityProperty(condition.property) ? splitEntityProperty(condition.property) : { entity: mainEntity, property: condition.property }
 
 /**
- * The files an index says can match one condition, or undefined when the field has no single-field index.
+ * The files an index says can match one condition, or undefined when the field has no single-field index, or is an array.
  * @param entity
  * @param property
  * @param condition
@@ -34,6 +34,10 @@ const conditionField = (condition: ParsedCondition, mainEntity: string): { entit
 const indexedFiles = async (entity: string, property: string, condition: ParsedCondition, recordData, indexed): Promise<Candidates> => {
   if (!Object.prototype.hasOwnProperty.call(recordData, entity)) {
     recordData[entity] = await retrieveRecord(entity)
+  }
+  // An array's index has whole arrays, not their elements (JFQ-11), so read the rows
+  if (condition.type === 'array') {
+    return undefined
   }
   if (!recordData[entity].keys.some(key => isSingleFieldKey(key, property))) {
     return undefined
