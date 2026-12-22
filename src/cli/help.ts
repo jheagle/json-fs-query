@@ -81,8 +81,10 @@ merge copies one matching row's fields onto each row, named entity.field.
     summary: 'create a record: its fields and keys',
     text: `create [if not exists] <record> (<field> <type> [modifiers], ..., [keys])
 
-Types: string, int, number, boolean, object, array
+Types: string, int, number, boolean, object, array, enum('a', 'b'), date (YYYY-MM-DD),
+  timestamp (ISO 8601 with an offset, stored in UTC)
 Modifiers: optional, null / not null, auto (a generated id, string only), default <value>
+  (default today for a date, default now for a timestamp)
 Keys: primary key (a), unique (a), index (a, b), foreign key (a) references other (b)
 
   create if not exists workouts (
