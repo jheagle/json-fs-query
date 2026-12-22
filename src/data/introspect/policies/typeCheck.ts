@@ -1,10 +1,11 @@
 import { parseDate } from '../../utilities/parseDate'
+import { defaultSize, fitDecimal, readDecimal } from '../../utilities/parseDecimal'
 import { parseTimestamp } from '../../utilities/parseTimestamp'
 
 /**
  * The type names typeCheck knows. The create statement accepts only these; create() accepts any name (see below).
  */
-export const fieldTypes = ['string', 'int', 'number', 'boolean', 'date', 'timestamp', 'object', 'array']
+export const fieldTypes = ['string', 'int', 'number', 'decimal', 'boolean', 'date', 'timestamp', 'object', 'array']
 
 /**
  * Validate (and where sensible, coerce) a value against a field's declared type. Runs only
@@ -20,8 +21,9 @@ export const fieldTypes = ['string', 'int', 'number', 'boolean', 'date', 'timest
  * @param value
  * @param nullable - Whether the field may hold null (the field definition's `nullable`).
  * @param values - An enum field's allowed values (the field definition's `values`).
+ * @param size - A decimal field's `precision` and `scale` (the field definition has them).
  */
-export const typeCheck = (type: string = 'string', value: any = undefined, nullable: boolean = false, values: string[] = []): any => {
+export const typeCheck = (type: string = 'string', value: any = undefined, nullable: boolean = false, values: string[] = [], size: { precision?: number, scale?: number } = {}): any => {
   if (typeof value === 'undefined') {
     return value
   }
@@ -54,6 +56,19 @@ export const typeCheck = (type: string = 'string', value: any = undefined, nulla
         throw new Error(`Value "${value}" is not a valid number`)
       }
       return coerced
+    }
+    case 'decimal': {
+      // Kept as text, so every digit stays (JFQ-24): rounded and padded to the scale, as MySQL does
+      const parts = readDecimal(value)
+      if (!parts) {
+        throw new Error(`Value "${value}" is not a valid decimal`)
+      }
+      const { precision, scale } = { ...defaultSize, ...size }
+      const fitted = fitDecimal(parts, precision, scale)
+      if (typeof fitted === 'undefined') {
+        throw new Error(`Value "${value}" is too large for decimal(${precision}, ${scale}): it has room for ${precision - scale} digit(s) before the point`)
+      }
+      return fitted
     }
     case 'boolean':
       if (typeof value === 'boolean') {

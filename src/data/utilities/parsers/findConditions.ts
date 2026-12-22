@@ -1,4 +1,4 @@
-import { numberSource, parseLiteralValue, LiteralValue } from './parseLiteralValue'
+import { longNumberText, numberSource, parseLiteralValue, LiteralValue } from './parseLiteralValue'
 import { ParsedQuery } from './parseQuery'
 import { ConditionNode, isCondition } from '../conditionTree'
 import { arraySource, placeholderSource, unmaskStrings } from './maskStrings'
@@ -12,6 +12,8 @@ export type ParsedCondition = {
   value: ConditionValue
   // The field's declared type, resolved from its record when the condition runs (see where)
   type?: string
+  // The number as written, when the value has fewer digits (see longNumberText)
+  text?: string
 }
 
 // Keywords count only as whole words: in `on t.x = u.color where ...` the `or` is part of the name `color`
@@ -43,7 +45,8 @@ const readCondition = (match: RegExpMatchArray): ParsedCondition => {
   if (comparator === 'between' && Array.isArray(value) && value.includes(null)) {
     throw new Error(`\`${property} between\` can't have a null bound: it would never match`)
   }
-  return { property, comparator, value }
+  const text = longNumberText(match, 5)
+  return text ? { property, comparator, value, text } : { property, comparator, value }
 }
 
 /**

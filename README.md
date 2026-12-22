@@ -231,7 +231,8 @@ update workouts set weight = 102.5 where _id = 4
 ```
 
 A whole number past 9007199254740991 (`Number.MAX_SAFE_INTEGER`), however it is written (`1e20`,
-`9007199254740993.0`), is an error rather than being stored rounded: quote it to keep it as text. A fraction is stored as the nearest double, as in JSON.
+`9007199254740993.0`), is an error rather than being stored rounded: quote it to keep it as text. A fraction is stored as the nearest double, as in JSON;
+a `decimal` field keeps every digit.
 
 ### Arrays
 
@@ -305,8 +306,8 @@ every branch is indexed. A `not` reads every row.
 ### Comparing by the field's type
 
 Conditions compare by the field's declared type, whatever type the stored value or the literal has: in a `string`,
-`int` or `number` field, `'3'` and `3` are equal. Ordering (`>`, `>=`, `<`, `<=`, `between`) and `sort` follow it too: a
-`string` field orders as text, so `'10'` comes before `'9'` (even ids stored as numbers), and an `int` or `number` field as
+`int`, `number` or `decimal` field, `'3'` and `3` are equal. Ordering (`>`, `>=`, `<`, `<=`, `between`) and `sort` follow it too: a
+`string` field orders as text, so `'10'` comes before `'9'` (even ids stored as numbers), and an `int`, `number` or `decimal` field as
 numbers. A field with no declared type, or an `object` one, compares the stored values as they are.
 `like` only matches values stored as text.
 
@@ -505,8 +506,8 @@ A field is `<name> <type>`, then any of these, in any order:
 | `auto` | a UUID is generated on insert for a row that leaves the field out (or gives `null`); a value given for it is kept, as MySQL keeps an explicit `AUTO_INCREMENT` value, and still has to be unique when the field is a key. The type must be `string` |
 | `default <value>` | used when the field is left out: a string, a number, an array, an object, `null`, `true` or `false`; also `today` for a `date` and `now` for a `timestamp` (see Dates and times) |
 
-The types are `string`, `int`, `number`, `boolean`, `date`, `timestamp`, `object`, `array` and `enum(...)`; any other is
-an error. `int` holds whole numbers up to `Number.MAX_SAFE_INTEGER`; `number` holds any finite number, fractions included
+The types are `string`, `int`, `number`, `decimal(...)`, `boolean`, `date`, `timestamp`, `object`, `array` and `enum(...)`;
+any other is an error. `int` holds whole numbers up to `Number.MAX_SAFE_INTEGER`; `number` holds any finite number, fractions included
 (`102.5`, `-0.75`, `2.5e-4`), stored as the nearest double, as in JSON.
 
 | Key | Index file |
@@ -521,6 +522,28 @@ Several fields join with `_`: `index (a, b)` is `index_a_b.json`. Foreign keys a
 The result is the new record's definition, as from `create()`. Creating a record that already exists is an error;
 with `if not exists` it is left as it is and the result is `null`. A foreign key's record and field must exist
 already (or be the record being created).
+
+### Exact decimals: `decimal(precision, scale)`
+
+For money and other values that must not be rounded, as in MySQL. `precision` is how many digits there are in all, and
+`scale` how many of them are after the point:
+
+```sql
+create orders (_id int, total decimal(10, 2) default 0, primary key (_id));
+insert orders values _id = 1, total = 12.5;   -- stored as '12.50'
+read orders where total = 12.5 sort total desc;
+```
+
+- **Stored as text**, padded to the scale, so a row read back has `'12.50'`, not `12.5`. Convert it before adding it up.
+- **Extra digits are rounded**, half away from zero: `12.345` is `12.35`, and `-12.345` is `-12.35`.
+- **A whole part that is too long is an error**: `decimal(5, 2)` holds up to `999.99`.
+- **Compared and sorted by value**, to the last digit: `12.5`, `'12.5'` and `'12.50'` are the same.
+- `decimal` alone is `decimal(10, 0)`. The most is 65 digits, with 30 after the point.
+- **Quote numbers with more than 15 digits** inside an `in` or `between` list, or pass them as text to the functions:
+  they are read as JavaScript numbers first, which would round them. Elsewhere in a query a fraction of any length is
+  exact, and a whole number that is too long is an error until it is quoted.
+
+With `create()`, give the field `type: 'decimal', precision: 10, scale: 2`.
 
 ### Dates and times: `date`, `timestamp`
 

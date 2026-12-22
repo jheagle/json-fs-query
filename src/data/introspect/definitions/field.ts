@@ -1,3 +1,5 @@
+import { defaultSize } from '../../utilities/parseDecimal'
+
 export type fieldName = string
 
 export type fieldDefinition = {
@@ -8,6 +10,8 @@ export type fieldDefinition = {
   default?: any
   autoGenerate: boolean
   values?: string[]
+  precision?: number
+  scale?: number
 }
 
 export type fieldProperties = {
@@ -19,6 +23,8 @@ export type fieldProperties = {
   defaultValue?: any
   autoGenerate?: boolean
   values?: string[]
+  precision?: number
+  scale?: number
 }
 
 /**
@@ -33,6 +39,8 @@ export type fieldProperties = {
  * @param properties.defaultValue
  * @param properties.autoGenerate
  * @param properties.values - An enum's allowed values, in their sort order; stored only for an enum.
+ * @param properties.precision - How many digits a decimal has in all (10 by default); stored only for a decimal.
+ * @param properties.scale - How many of them are after the point (0 by default); stored only for a decimal.
  */
 export const field = ({
   name = '',
@@ -42,7 +50,9 @@ export const field = ({
   useDefault = false,
   defaultValue = '',
   autoGenerate = false,
-  values = undefined
+  values = undefined,
+  precision = defaultSize.precision,
+  scale = defaultSize.scale
 }: fieldProperties = {}): fieldDefinition => {
   const returnField = {
     name,
@@ -58,6 +68,10 @@ export const field = ({
   }
   if (type === 'enum') {
     returnField['values'] = values
+  }
+  if (type === 'decimal') {
+    returnField['precision'] = precision
+    returnField['scale'] = scale
   }
   return returnField
 }

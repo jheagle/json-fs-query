@@ -1,3 +1,4 @@
+import { findLongNumbers } from './findLongNumbers'
 import { numberSource, parseLiteralValue } from './parseLiteralValue'
 import { ParsedQuery } from './parseQuery'
 import { arraySource, placeholderSource } from './maskStrings'
@@ -25,6 +26,10 @@ export const findUpdateValues = (parsed: ParsedQuery, body: string): string => {
   // @ts-ignore
   for (const assignment of assignmentsFound) {
     parsed['updateValues'][assignment[1]] = parseLiteralValue(assignment, 3)
+  }
+  const longNumbers = findLongNumbers(clauseFound[1].matchAll(assignmentMatch))
+  if (Object.keys(longNumbers).length) {
+    parsed['longNumbers'] = [longNumbers]
   }
   return body.slice(clauseFound[0].length).trim()
 }

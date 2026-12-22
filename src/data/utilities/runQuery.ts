@@ -42,11 +42,30 @@ const typeClauses = async (parsed, recordData) => {
       recordData[entity] = await retrieveRecord(entity)
     }
     clause.type = fieldType(recordData[entity], property)
+    if (clause.type === 'decimal' && clause.text) {
+      clause.value = clause.text
+    }
     if (clause.type === 'enum') {
       // An enum sorts in its listed order, as in MySQL (JFQ-22)
       clause.values = fieldValues(recordData[entity], property)
     }
   }
+}
+
+/**
+ * Give each decimal field written its number as it is in the query, when reading it as a number lost digits.
+ * @param parsed
+ * @param record
+ */
+const useLongNumbers = (parsed, record) => {
+  const rows = parsed.command === 'update' ? [parsed.updateValues] : parsed.insertValues
+  parsed.longNumbers?.forEach((texts, position) => {
+    for (const name of Object.keys(texts)) {
+      if (fieldType(record, name) === 'decimal') {
+        rows[position][name] = texts[name]
+      }
+    }
+  })
 }
 
 export const runQuery = async (parsed) => {
@@ -87,6 +106,7 @@ export const runQuery = async (parsed) => {
   // Every field the query names must be one its record defines: a misspelled one would otherwise match nothing
   await assertKnownFields(parsed, recordData)
   await typeClauses(parsed, recordData)
+  useLongNumbers(parsed, recordData[parsed.entity])
 
   let dataSet: any = { [parsed.entity]: [] }
 

@@ -25,6 +25,9 @@ const numberMatch: RegExp = new RegExp(`^${numberSource}$`, 'i')
 export const fieldMatch: RegExp = new RegExp(`^(${nameSource})\\s+(${nameSource})((?:\\s[\\s\\S]*)?)$`, 'i')
 // `<name> enum('a', 'b') ...`: the values are masked strings by now (maskStrings)
 const enumFieldMatch: RegExp = new RegExp(`^(${nameSource})\\s+enum\\s*\\(([^()]*)\\)((?:\\s[\\s\\S]*)?)$`, 'i')
+// `<name> decimal(10)` or `decimal(10, 2)`; plain `decimal` is read by fieldMatch
+const decimalFieldMatch: RegExp = new RegExp(`^(${nameSource})\\s+decimal\\s*\\(([^()]*)\\)((?:\\s[\\s\\S]*)?)$`, 'i')
+const decimalSizeMatch: RegExp = /^\s*(\d+)\s*(?:,\s*(\d+)\s*)?$/
 const enumValueMatch: RegExp = new RegExp(`^${placeholderSource}$`)
 const primaryMatch: RegExp = /^primary\s+key\s*\(([^()]*)\)$/i
 const uniqueMatch: RegExp = /^unique\s*\(([^()]*)\)$/i
@@ -176,8 +179,8 @@ const parseEnumValues = (list: string, name: string): string[] => {
 }
 
 /**
- * One field item as written in create or alter: `<name> <type> ...` or `<name> enum('a', 'b') ...`; null when it
- * isn't written as a field at all.
+ * One field item as written in create or alter: `<name> <type> ...`, `<name> enum('a', 'b') ...` or
+ * `<name> decimal(10, 2) ...`; null when it isn't written as a field at all.
  * @param item
  */
 export const parseFieldItem = (item: string): fieldProperties | null => {
@@ -185,6 +188,15 @@ export const parseFieldItem = (item: string): fieldProperties | null => {
   if (enumFound) {
     const [, name, list, rest] = enumFound
     return parseField([item, name, 'enum', rest] as unknown as RegExpMatchArray, parseEnumValues(list, name))
+  }
+  const decimalFound = item.match(decimalFieldMatch)
+  if (decimalFound) {
+    const [, name, size, rest] = decimalFound
+    const digits = size.match(decimalSizeMatch)
+    if (!digits) {
+      throw new Error(`Field "${name}" is a decimal: give its digits in all, then those after the point, e.g. decimal(10, 2)`)
+    }
+    return Object.assign(parseField([item, name, 'decimal', rest] as unknown as RegExpMatchArray), { precision: Number(digits[1]), scale: Number(digits[2] ?? 0) })
   }
   const found = item.match(fieldMatch)
   return found ? parseField(found) : null
@@ -231,7 +243,7 @@ export const parseField = (found: RegExpMatchArray, values: string[] | undefined
     } else if (token === 'default') {
       once('default')
       field.useDefault = true
-      field.defaultValue = parseDefaultClock(tokens[++i], type, name) ?? parseDefault(tokens[i])
+      field.defaultValue = parseDefaultClock(tokens[++i], type, name) ?? (type === 'decimal' && numberMatch.test(tokens[i]) ? tokens[i] : parseDefault(tokens[i]))
     } else {
       throw new Error(`Unrecognized "${shown(tokens[i])}" for field "${name}" in: ${shown(item)}`)
     }
