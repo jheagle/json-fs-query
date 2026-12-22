@@ -11,6 +11,8 @@ export type RuntimeSettings = {
   database?: string
   // Passed to every fetch() a browser read makes (see readText), such as { cache: 'no-cache' }
   fetchOptions?: RequestInit
+  // The IANA timezone `default today` uses; the machine's when not set (see today)
+  timezone?: string
 }
 
 const defaults: RuntimeSettings = {
@@ -112,14 +114,25 @@ export const trackDatabaseCall = (): (() => void) => {
  * { cache: 'no-cache' }, so a page whose data a local server writes always checks for a newer file instead of reading
  * one from the browser's cache. Not used in Node.
  *
+ * timezone (default: the machine's) is the IANA timezone, such as 'America/Toronto' or 'UTC', that decides which date
+ * `default today` is. A timestamp is a moment in UTC, so it doesn't depend on this.
+ *
  * Changing databasePath while calls are still running or queued throws (see trackDatabaseCall): await them first.
  * @param newSettings
  * @throws {Error} When databasePath would point to another folder while database calls are in progress.
  * @throws {Error} When format is neither 'compact' nor 'pretty'.
+ * @throws {Error} When timezone isn't one this machine knows.
  */
 export const configure = (newSettings: Partial<RuntimeSettings>): void => {
   if (typeof newSettings.format !== 'undefined' && newSettings.format !== 'compact' && newSettings.format !== 'pretty') {
     throw new Error(`Unknown format "${newSettings.format}": use 'compact' or 'pretty'`)
+  }
+  if (typeof newSettings.timezone !== 'undefined') {
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: newSettings.timezone })
+    } catch (error) {
+      throw new Error(`Unknown timezone "${newSettings.timezone}": use an IANA name such as 'America/Toronto' or 'UTC'`)
+    }
   }
   if (typeof newSettings.database !== 'undefined' && newSettings.database !== null && !databaseNameMatch.test(newSettings.database)) {
     throw new Error(`Invalid database name ${JSON.stringify(newSettings.database)}: names use letters, digits, _ and - only`)

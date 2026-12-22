@@ -13,6 +13,7 @@ import { discardPacked } from '../utilities/packedTable'
 import { requireNode } from '../utilities/requireNode'
 import { showRecords } from '../queries/showRecords'
 import { updateEntity } from '../queries/updateEntity'
+import { resolveDefault } from './policies/resolveDefault'
 import { typeCheck } from './policies/typeCheck'
 import { fileExists, readJson, removeFile, writeJson } from '../storage'
 
@@ -62,6 +63,13 @@ const writeRecord = async (entity: string, record: recordDefinition): Promise<vo
   assertValidDefinition(entity, record)
   await writeJson(`${entity}.json`, record)
 }
+
+/**
+ * A field's default as an insert would store it, for filling in existing rows.
+ * @param field
+ */
+const defaultValue = (field: fieldDefinition): any =>
+  typeCheck(field.type, resolveDefault(field, new Date()), field.nullable, field.values)
 
 /**
  * Give `rows` a value for `name` (or, with undefined, remove it). A field no key uses is written straight into each
@@ -126,7 +134,7 @@ const addField = async (entity: string, record: recordDefinition, added: fieldDe
   if (added.autoGenerate) {
     await setField(entity, updated, missing, added.name, () => crypto.randomUUID())
   } else if (hasDefault) {
-    await setField(entity, updated, missing, added.name, added['default'])
+    await setField(entity, updated, missing, added.name, defaultValue(added))
   }
   return updated
 }
@@ -238,7 +246,7 @@ const modifyField = async (entity: string, record: recordDefinition, changed: fi
   }
   await writeRecord(entity, updated)
   if (hasDefault) {
-    await setField(entity, updated, [...missing, ...unfillable], changed.name, changed['default'])
+    await setField(entity, updated, [...missing, ...unfillable], changed.name, defaultValue(changed))
   }
   if (changed.optional && holdsNull.length) {
     await setField(entity, updated, holdsNull, changed.name, undefined)

@@ -137,6 +137,26 @@ const parseDefault = (token: string | undefined): any => {
   throw new Error(`Unrecognized default value: ${shown(token)}`)
 }
 
+// The type each default that means "when the row is written" belongs to
+const clockDefaults = { today: 'date', now: 'timestamp' }
+
+/**
+ * `today` or `now` as a field's default (see resolveDefault), or undefined when the default is a plain value.
+ * @param token
+ * @param type - The field's type.
+ * @param name - The field, for the error message.
+ */
+const parseDefaultClock = (token: string | undefined, type: string, name: string): string | undefined => {
+  const clock = (token || '').toLowerCase()
+  if (!Object.prototype.hasOwnProperty.call(clockDefaults, clock)) {
+    return undefined
+  }
+  if (clockDefaults[clock] !== type) {
+    throw new Error(`"default ${clock}" is for a ${clockDefaults[clock]} field, and "${name}" is ${type}`)
+  }
+  return clock
+}
+
 /**
  * An enum's values from inside its brackets: quoted strings, separated by commas, at least one, none twice.
  * @param list
@@ -211,7 +231,7 @@ export const parseField = (found: RegExpMatchArray, values: string[] | undefined
     } else if (token === 'default') {
       once('default')
       field.useDefault = true
-      field.defaultValue = parseDefault(tokens[++i])
+      field.defaultValue = parseDefaultClock(tokens[++i], type, name) ?? parseDefault(tokens[i])
     } else {
       throw new Error(`Unrecognized "${shown(tokens[i])}" for field "${name}" in: ${shown(item)}`)
     }

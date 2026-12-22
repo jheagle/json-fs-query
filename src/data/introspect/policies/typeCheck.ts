@@ -1,7 +1,10 @@
+import { parseDate } from '../../utilities/parseDate'
+import { parseTimestamp } from '../../utilities/parseTimestamp'
+
 /**
  * The type names typeCheck knows. The create statement accepts only these; create() accepts any name (see below).
  */
-export const fieldTypes = ['string', 'int', 'number', 'boolean', 'object', 'array']
+export const fieldTypes = ['string', 'int', 'number', 'boolean', 'date', 'timestamp', 'object', 'array']
 
 /**
  * Validate (and where sensible, coerce) a value against a field's declared type. Runs only
@@ -63,6 +66,20 @@ export const typeCheck = (type: string = 'string', value: any = undefined, nulla
         return false
       }
       throw new Error(`Value "${value}" is not a valid boolean`)
+    case 'date': {
+      const day = parseDate(value)
+      if (typeof day === 'undefined') {
+        throw new Error(`Value "${value}" is not a valid date: use YYYY-MM-DD, such as 2024-06-02`)
+      }
+      return day
+    }
+    case 'timestamp': {
+      const moment = parseTimestamp(value)
+      if (typeof moment === 'undefined') {
+        throw new Error(`Value "${value}" is not a valid timestamp: use ISO 8601 with an offset, such as 2024-06-02T10:00:00-04:00 or 2024-06-02T14:00:00Z`)
+      }
+      return moment
+    }
     case 'object':
       if (typeof value !== 'object' || value === null || Array.isArray(value)) {
         throw new Error(`Value "${value}" is not a valid object`)

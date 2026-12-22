@@ -1,5 +1,6 @@
 import { retrieveRecord } from '../utilities/retrieveRecord'
 import { keyUnique } from '../introspect/policies/keyUnique'
+import { resolveDefault } from '../introspect/policies/resolveDefault'
 import { useDefault } from '../introspect/policies/useDefault'
 import { typeCheck } from '../introspect/policies/typeCheck'
 import { foreignKeyExists } from '../introspect/policies/foreignKeyExists'
@@ -94,6 +95,8 @@ class InsertStatement {
   readonly entity: string
   readonly record: recordDefinition
   readonly rows: Object[] = []
+  // The one moment `default now` and `default today` mean in every row of the statement, as in SQL
+  readonly startedAt: Date = new Date()
   private readonly hadEntries: boolean
   private readonly buffers: Map<keyDefinition, IndexBuffer> = new Map()
   private readonly unreadable: Set<keyDefinition> = new Set()
@@ -295,6 +298,16 @@ const generateKey = async (statement: InsertStatement, field: string): Promise<s
 }
 
 /**
+ * What a row's file is named, from its primary key value. A timestamp's colons can't be in a file name on Windows (a
+ * git checkout there would fail), so they become `-`: rows are found by the names stored, not by making them again.
+ * @param record
+ * @param property
+ * @param values
+ */
+const entryName = (record: recordDefinition, property: string, values: Object): string =>
+  fieldType(record, property) === 'timestamp' ? values[property].replaceAll(':', '-') : values[property]
+
+/**
  * Build one entity's stored values from the raw input values, generating any autoGenerate
  * field the row leaves out (a value given for one is kept) and applying field defaults, then throw if a required field still has no value. A null
  * in an optional field that isn't nullable means the same as leaving it out (the field can't
@@ -316,7 +329,7 @@ const buildEntityValues = async (statement: InsertStatement, rowValues: Object =
         value = await generateKey(statement, field.name)
       }
     } else if (Object.prototype.hasOwnProperty.call(field, 'default')) {
-      value = useDefault(field['default'], value)
+      value = useDefault(resolveDefault(field, statement.startedAt), value)
     }
     if (typeof value === 'undefined') {
       if (!field.optional) {
@@ -407,7 +420,7 @@ export const insertEntity = async (entity: string = '', values: Object[] = [], d
     await assertUnique(statement, entityValues)
     await assertForeignKeys(statement, entityValues)
 
-    const fileName = `${primaryKey ? entityValues[primaryKey.fields[0]] : crypto.randomUUID()}.json`
+    const fileName = `${primaryKey ? entryName(record, primaryKey.fields[0], entityValues) : crypto.randomUUID()}.json`
     await writeJson(`${record.path}/${fileName}`, entityValues)
     await statement.add(entityValues, fileName)
     dataSet[entity].push(entityValues)

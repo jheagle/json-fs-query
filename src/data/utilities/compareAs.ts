@@ -1,3 +1,5 @@
+import { parseTimestamp } from './parseTimestamp'
+
 /**
  * Normalize a value to a field's declared type for an equality comparison - never written back,
  * only compared. Writes are coerced to the declared type (typeCheck), but values already stored
@@ -14,7 +16,11 @@ export const compareAs = (type: string | undefined, value: any): any => {
   switch (type) {
     case 'string':
     case 'enum':
+    case 'date':
       return typeof value === 'object' ? value : String(value)
+    case 'timestamp':
+      // As stored (UTC), so 10:00-04:00 and 14:00Z are the same moment, and text order is time order
+      return parseTimestamp(value) ?? (typeof value === 'object' ? value : String(value))
     case 'int':
     case 'number': {
       const coerced = Number(value)
@@ -33,7 +39,7 @@ export const compareAs = (type: string | undefined, value: any): any => {
   }
 }
 
-export const comparableTypes = ['string', 'int', 'number', 'boolean']
+export const comparableTypes = ['string', 'int', 'number', 'boolean', 'date', 'timestamp']
 
 /**
  * Whether two values are equal for a field of the given declared type: both are normalized to

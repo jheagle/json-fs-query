@@ -5,6 +5,7 @@ import { fieldProperties } from './definitions/field'
 import { registerRecord } from '../utilities/registerRecord'
 import { fileExists, makeDirectory, writeJson } from '../storage'
 import { requireNode } from '../utilities/requireNode'
+import { resolveDefault } from './policies/resolveDefault'
 import { typeCheck } from './policies/typeCheck'
 
 const knownKeyProperties = ['type', 'fields', 'lookup', 'references']
@@ -40,7 +41,7 @@ export const assertValidDefinition = (recordName: string, recordContent: recordD
       continue
     }
     try {
-      typeCheck(field.type, field['default'], field.nullable, field.values)
+      typeCheck(field.type, resolveDefault(field, new Date()), field.nullable, field.values)
     } catch (err) {
       throw new Error(`Invalid default for field "${field.name}" of ${recordName}: ${(err as Error).message}`)
     }

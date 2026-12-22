@@ -29,7 +29,7 @@ Use SQLite, or a real database server, instead when:
 - **The data is big.** Each row is a file, and a read loads the rows it needs into memory. The benchmarks go up to
   10,000 rows; once the files stop being something you'd read in a diff, SQLite will be faster and smaller.
 - **You need what isn't here yet**: transactions across several statements, aggregates (`count`, `sum`), outer joins,
-  date and decimal field types, multi-field foreign keys, and `cascade` / `set null` on delete (a referenced row can't
+  a decimal field type, multi-field foreign keys, and `cascade` / `set null` on delete (a referenced row can't
   be deleted while rows point at it, or checks can be turned off with `configure()`). These are planned, not built.
 
 ## How fast
@@ -486,11 +486,11 @@ A field is `<name> <type>`, then any of these, in any order:
 | `optional` | may be left out (see "Fields" above) |
 | `null` / `not null` | may hold `null` / may not (the default) |
 | `auto` | a UUID is generated on insert for a row that leaves the field out (or gives `null`); a value given for it is kept, as MySQL keeps an explicit `AUTO_INCREMENT` value, and still has to be unique when the field is a key. The type must be `string` |
-| `default <value>` | used when the field is left out: a string, a number, an array, an object, `null`, `true` or `false` |
+| `default <value>` | used when the field is left out: a string, a number, an array, an object, `null`, `true` or `false`; also `today` for a `date` and `now` for a `timestamp` (see Dates and times) |
 
-The types are `string`, `int`, `number`, `boolean`, `object` and `array`; any other is an error. `int` holds whole
-numbers up to `Number.MAX_SAFE_INTEGER`; `number` holds any finite number, fractions included (`102.5`, `-0.75`,
-`2.5e-4`), stored as the nearest double, as in JSON.
+The types are `string`, `int`, `number`, `boolean`, `date`, `timestamp`, `object`, `array` and `enum(...)`; any other is
+an error. `int` holds whole numbers up to `Number.MAX_SAFE_INTEGER`; `number` holds any finite number, fractions included
+(`102.5`, `-0.75`, `2.5e-4`), stored as the nearest double, as in JSON.
 
 | Key | Index file |
 |---|---|
@@ -504,6 +504,26 @@ Several fields join with `_`: `index (a, b)` is `index_a_b.json`. Foreign keys a
 The result is the new record's definition, as from `create()`. Creating a record that already exists is an error;
 with `if not exists` it is left as it is and the result is `null`. A foreign key's record and field must exist
 already (or be the record being created).
+
+### Dates and times: `date`, `timestamp`
+
+```sql
+create runs (_id int, day date default today, started timestamp default now, primary key (_id));
+insert runs values _id = 1, day = '2024-06-02', started = '2024-06-02T10:00:00-04:00';
+read runs where started >= '2024-06-02T14:00:00Z' sort day desc;   -- finds it: the same moment
+```
+
+- **`date`** is a day, written and stored as `YYYY-MM-DD`. Anything else is an error, and so is a day that doesn't exist
+  (`2024-02-30`).
+- **`timestamp`** is a moment: ISO 8601 with an offset (`-04:00`, or `Z` for UTC). It is stored in UTC with milliseconds
+  (`2024-06-02T14:00:00.000Z`), so conditions, keys and `sort` see the same moment however it was written. Without an offset
+  it is an error, as it doesn't say which moment it means.
+- **`default today`** and **`default now`** are the date and the moment when the row is written, the same for every row of
+  one `insert`. With `create()` and `alter()`, give the text: `defaultValue: 'today'` or `'now'`.
+- **Set the `timezone`** (see Configuration) when you use `default today`, or it is the date where the code runs. On a
+  server in UTC, 9 pm in Toronto is already tomorrow. Use `'UTC'` when unsure.
+
+Dates stored in a `string` field keep working as before.
 
 ### Enums: `enum('a', 'b')`
 
@@ -656,7 +676,8 @@ configure({
   packedReads: undefined,      // use packed files (see packDatabase); default true in a browser, false in Node
   databasesPath: undefined,    // a folder holding several databases (see Several databases)
   database: undefined,         // the one of them in use
-  fetchOptions: undefined      // passed to every fetch() in a browser, such as { cache: 'no-cache' }
+  fetchOptions: undefined,     // passed to every fetch() in a browser, such as { cache: 'no-cache' }
+  timezone: undefined          // whose date `default today` is, such as 'America/Toronto' (default: the machine's)
 })
 ```
 
