@@ -63,7 +63,8 @@ class RowValues {
       if (typeof key === 'object') {
         return undefined
       }
-      typed.push([typeof key, key])
+      // JSON has no bigint, which is what a decimal compares by
+      typed.push([typeof key, typeof key === 'bigint' ? String(key) : key])
     }
     return JSON.stringify(typed)
   }
@@ -337,7 +338,7 @@ const buildEntityValues = async (statement: InsertStatement, rowValues: Object =
       }
       continue
     }
-    entityValues[field.name] = typeCheck(field.type, value, field.nullable, field.values)
+    entityValues[field.name] = typeCheck(field.type, value, field.nullable, field.values, field)
   }
   return entityValues
 }

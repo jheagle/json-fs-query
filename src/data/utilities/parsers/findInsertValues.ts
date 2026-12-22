@@ -1,3 +1,4 @@
+import { findLongNumbers } from './findLongNumbers'
 import { numberSource, parseLiteralValue } from './parseLiteralValue'
 import { ParsedQuery } from './parseQuery'
 import { arraySource, placeholderSource } from './maskStrings'
@@ -26,6 +27,18 @@ const parseRow = (assignments: string): ParsedInsertRow => {
 }
 
 /**
+ * Set a row list's long numbers on the query, only when there are any.
+ * @param parsed
+ * @param rows
+ */
+const keepLongNumbers = (parsed: ParsedQuery, rows: string[]): void => {
+  const found = rows.map(row => findLongNumbers(row.matchAll(assignmentMatch)))
+  if (found.some(row => Object.keys(row).length)) {
+    parsed['longNumbers'] = found
+  }
+}
+
+/**
  * Read an insert's values clause body (see splitClauses), the same way findUpdateValues() does for "set": one row
  * (`field = value, field2 = value2`), or several, each in brackets and separated by commas
  * (`(field = value, field2 = value2), (field = value3, field2 = value4)`), inserted together in one statement.
@@ -38,7 +51,9 @@ export const findInsertValues = (parsed: ParsedQuery, body: string): string => {
   const rowsFound: RegExpMatchArray = body.match(rowsMatch)
   if (rowsFound) {
     // @ts-ignore
-    parsed['insertValues'] = [...rowsFound[0].matchAll(rowMatch)].map(row => parseRow(row[1]))
+    const rows = [...rowsFound[0].matchAll(rowMatch)].map(row => row[1])
+    parsed['insertValues'] = rows.map(parseRow)
+    keepLongNumbers(parsed, rows)
     return body.slice(rowsFound[0].length).trim()
   }
   const clauseFound: RegExpMatchArray = body.match(valuesMatch)
@@ -46,5 +61,6 @@ export const findInsertValues = (parsed: ParsedQuery, body: string): string => {
     return body
   }
   parsed['insertValues'] = [parseRow(clauseFound[1])]
+  keepLongNumbers(parsed, [clauseFound[1]])
   return body.slice(clauseFound[0].length).trim()
 }

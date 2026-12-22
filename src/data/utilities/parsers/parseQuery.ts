@@ -1,6 +1,7 @@
 import { findCommand, ParsedCommand, ParsedEntity } from './findCommand'
 import { findInsertValues, ParsedInsertRow } from './findInsertValues'
 import { findUpdateValues, ParsedUpdateValues } from './findUpdateValues'
+import { LongNumbers } from './findLongNumbers'
 import { findJoinEntity, ParsedJoinEntity } from './findJoinEntity'
 import { findSelects, ParsedSelect } from './findSelects'
 import { findConditions } from './findConditions'
@@ -55,6 +56,8 @@ export type ParsedQuery = {
   selectClauses: ParsedSelect[]
   insertValues: ParsedInsertRow[]
   updateValues: ParsedUpdateValues
+  // Per row, the numbers written with more digits than a number holds; only when there are any
+  longNumbers?: LongNumbers[]
   // The where clause as a tree (see ConditionNode); undefined when the query has none
   where: ConditionNode | undefined
   joinClauses: ParsedJoinClause[]

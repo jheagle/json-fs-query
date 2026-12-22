@@ -1,3 +1,4 @@
+import { losesDigits } from '../parseDecimal'
 import { fromPlaceholder } from './maskStrings'
 
 export type LiteralValue = string | number | boolean | null | any[]
@@ -13,8 +14,8 @@ export const numberSource = '-?[0-9]+(?:\\.[0-9]+)?(?:e[+-]?[0-9]+)?'
  * Read one number literal's text (see numberSource) as a number, refusing any it can't hold exactly as written: a
  * whole number past Number.MAX_SAFE_INTEGER, however it is written (`9007199254740993`, `9007199254740993.0`, `1e20`),
  * may be stored rounded (9007199254740993 as 9007199254740992), and a number too big for a double reads as Infinity,
- * which JSON writes back as null. Fractions are kept as the nearest double, as JSON does (an exact decimal type is
- * planned).
+ * which JSON writes back as null. Fractions are kept as the nearest double, as JSON does (see longNumberText
+ * for decimal fields).
  * @param text
  * @throws {Error} For an integer past Number.MAX_SAFE_INTEGER, or a number too big for a double.
  */
@@ -27,6 +28,18 @@ export const parseNumber = (text: string): number => {
     throw new Error(`${text} is too large to store exactly (the largest whole number is ${Number.MAX_SAFE_INTEGER}): quote it to keep it as text`)
   }
   return value
+}
+
+/**
+ * A number literal's text, when the number it reads as has fewer digits (`0.12345678901234567891`); otherwise undefined.
+ * Only a decimal field can keep them all, and the field's type isn't known until the query runs (see runQuery).
+ * @param match
+ * @param baseIndex - As for parseLiteralValue.
+ */
+export const longNumberText = (match: RegExpMatchArray, baseIndex: number): string | undefined => {
+  const text = match[baseIndex + 1]
+  // A number keeps any 15 digits, so a shorter text needs no check: a large insert has many
+  return text?.length > 15 && losesDigits(text, Number(text)) ? text : undefined
 }
 
 /**

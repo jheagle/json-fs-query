@@ -1,3 +1,4 @@
+import { decimalKey } from './parseDecimal'
 import { parseTimestamp } from './parseTimestamp'
 
 /**
@@ -26,6 +27,9 @@ export const compareAs = (type: string | undefined, value: any): any => {
       const coerced = Number(value)
       return Number.isNaN(coerced) ? value : coerced
     }
+    case 'decimal':
+      // By every digit, so 12.5 and '12.50' are the same and long ones aren't rounded
+      return decimalKey(value) ?? value
     case 'boolean':
       if (value === 'true') {
         return true
@@ -39,7 +43,7 @@ export const compareAs = (type: string | undefined, value: any): any => {
   }
 }
 
-export const comparableTypes = ['string', 'int', 'number', 'boolean', 'date', 'timestamp']
+export const comparableTypes = ['string', 'int', 'number', 'decimal', 'boolean', 'date', 'timestamp']
 
 /**
  * Whether two values are equal for a field of the given declared type: both are normalized to

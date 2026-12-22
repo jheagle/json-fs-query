@@ -69,7 +69,7 @@ const writeRecord = async (entity: string, record: recordDefinition): Promise<vo
  * @param field
  */
 const defaultValue = (field: fieldDefinition): any =>
-  typeCheck(field.type, resolveDefault(field, new Date()), field.nullable, field.values)
+  typeCheck(field.type, resolveDefault(field, new Date()), field.nullable, field.values, field)
 
 /**
  * Give `rows` a value for `name` (or, with undefined, remove it). A field no key uses is written straight into each
@@ -120,7 +120,7 @@ const addField = async (entity: string, record: recordDefinition, added: fieldDe
   const rows = await rowsOf(record)
   for (const row of rows.filter(row => has(row.data, added.name))) {
     try {
-      typeCheck(added.type, row.data[added.name], added.nullable, added.values)
+      typeCheck(added.type, row.data[added.name], added.nullable, added.values, added)
     } catch (error) {
       throw new Error(`Can't add "${added.name}" to ${entity}: row ${row.fileName} already holds a value for it that doesn't fit (${(error as Error).message})`)
     }

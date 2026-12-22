@@ -6,6 +6,7 @@ import { registerRecord } from '../utilities/registerRecord'
 import { fileExists, makeDirectory, writeJson } from '../storage'
 import { requireNode } from '../utilities/requireNode'
 import { resolveDefault } from './policies/resolveDefault'
+import { assertDecimalSize } from './policies/assertDecimalSize'
 import { typeCheck } from './policies/typeCheck'
 
 const knownKeyProperties = ['type', 'fields', 'lookup', 'references']
@@ -30,18 +31,19 @@ const assertKnownKeyProperties = (recordName: string, keys: keyProperties[]): vo
  * Reject a definition that could never be written correctly, before anything is created: a
  * default that fails its field's type check (otherwise every insert leaving that field out would
  * fail instead), including a null default on a field that isn't nullable, and a nullable field in
- * the primary key (an entry's file name comes from its primary key value). Also a key with no fields,
+ * the primary key (an entry's file name comes from its primary key value). Also a decimal with a size out of range, a key with no fields,
  * or with a field that isn't in the definition.
  * @param recordName
  * @param recordContent
  */
 export const assertValidDefinition = (recordName: string, recordContent: recordDefinition): void => {
   for (const field of recordContent.definition) {
+    assertDecimalSize(field)
     if (!Object.prototype.hasOwnProperty.call(field, 'default')) {
       continue
     }
     try {
-      typeCheck(field.type, resolveDefault(field, new Date()), field.nullable, field.values)
+      typeCheck(field.type, resolveDefault(field, new Date()), field.nullable, field.values, field)
     } catch (err) {
       throw new Error(`Invalid default for field "${field.name}" of ${recordName}: ${(err as Error).message}`)
     }
