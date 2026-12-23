@@ -607,6 +607,25 @@ it, that is an error. A record that another record's foreign key references can'
 (unless `enforceForeignKeys` is turned off, see Configuration). `describe` resolves to `{ path, definition, keys }`
 (the `describe()` function gives only the fields), and `show records` to an array of names.
 
+### Suggesting fields from the rows: `infer schema`
+
+For a record whose definition is missing types, or is looser than its rows, such as one made by hand:
+
+```sql
+infer schema workouts;
+```
+
+It reads every row, changes nothing, and resolves to:
+
+- **`definition`**: the fields every row fits, as in `describe`. Whole numbers are `int`, other numbers `number`, and text
+  is a `date` or `timestamp` when all of it is, an `enum` when it has 2 to 10 values that repeat, or else a `string`. A
+  field some rows don't have is `optional`, and one that is `null` in some is `null`.
+- **`create`**: the same as a create statement, to copy and change.
+- **`unclear`**: fields left out of both, each with the reason, such as one that is `null` in every row.
+
+It is a starting point to check, since it only knows the rows there are: a status nobody has used yet isn't in the
+`enum`. It doesn't suggest keys, defaults or `auto`, nor `decimal` and `bigint`, which are stored as text.
+
 ### Changing a record's fields: `alter`
 
 ```sql
@@ -911,8 +930,8 @@ It offers four tools:
   were.
 - **query_help**: the query language's help, the same text as `/help` at the prompt.
 
-The server is **read-only by default**: `query` runs only `read`, `show` and `describe`, and refuses the whole call if it
-holds a write. Start it with `--allow-writes` to let it insert, update, delete, create, alter and drop. It talks over
+The server is **read-only by default**: `query` runs only `read`, `show`, `describe` and `infer schema`, and
+refuses the whole call if it holds a write. Start it with `--allow-writes` to let it insert, update, delete, create, alter and drop. It talks over
 stdio, so it runs on the machine that has the database, with that user's file access.
 
 ## Several calls at once

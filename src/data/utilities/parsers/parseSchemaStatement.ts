@@ -2,15 +2,16 @@ import { unmaskStrings } from './maskStrings'
 import { startsQueryMatch } from './startsQuery'
 
 export type ParsedSchemaStatement = {
-  command: 'drop' | 'describe' | 'show'
+  command: 'drop' | 'describe' | 'infer schema' | 'show'
   entity: string
   ifExists: boolean
 }
 
-export const schemaStatementMatch: RegExp = /^\s*(drop|describe|show)(?![a-z0-9_-])/i
+export const schemaStatementMatch: RegExp = /^\s*(drop|describe|infer|show)(?![a-z0-9_-])/i
 
 const dropMatch: RegExp = /^\s*drop\s+(if\s+exists\s+)?([a-z0-9_-]+)/i
 const describeMatch: RegExp = /^\s*describe\s+([a-z0-9_-]+)/i
+const inferMatch: RegExp = /^\s*infer\s+schema\s+([a-z0-9_-]+)/i
 const showMatch: RegExp = /^\s*show\s+records(?![a-z0-9_-])/i
 
 /**
@@ -40,7 +41,7 @@ const assertNotRegistry = (entity: string): void => {
 }
 
 /**
- * Parse `drop [if exists] <name>`, `describe <name>` or `show records` (strings and arrays already masked). `show`
+ * Parse `drop [if exists] <name>`, `describe <name>`, `infer schema <name>` or `show records` (strings and arrays already masked). `show`
  * resolves to the registry, so its entity is `__RECORDS`.
  * @param query
  */
@@ -64,6 +65,15 @@ export const parseSchemaStatement = (query: string): ParsedSchemaStatement => {
     assertNotRegistry(found[1])
     assertNothingAfter(query.slice(found[0].length))
     return { command: 'describe', entity: found[1], ifExists: false }
+  }
+  if (command === 'infer') {
+    const found = query.match(inferMatch)
+    if (!found) {
+      throw new Error('Expected: infer schema <name>')
+    }
+    assertNotRegistry(found[1])
+    assertNothingAfter(query.slice(found[0].length))
+    return { command: 'infer schema', entity: found[1], ifExists: false }
   }
   const found = query.match(showMatch)
   if (!found) {

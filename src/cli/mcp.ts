@@ -3,7 +3,7 @@
  * can look at its records and query them. It talks over stdio. Three tools:
  * - list_records: every record (table) with its fields
  * - describe_record: one record's fields, keys, row count and a few sample rows
- * - query: run json-fs-query queries; read-only (read, show, describe) unless the server started with --allow-writes
+ * - query: run json-fs-query queries; read-only (read, show, describe, infer schema) unless the server started with --allow-writes
  * - query_help: the query language's help (the same text as `/help` at the jfsq prompt)
  *
  * The MCP SDK (@modelcontextprotocol/sdk) is an optional peer dependency: it is loaded only here, so installing
@@ -21,7 +21,7 @@ export type McpOptions = DatabaseOptions & {
 }
 
 /** Statements that only read: what the query tool runs without --allow-writes. */
-export const READ_COMMANDS: string[] = ['read', 'show', 'describe', 'show databases']
+export const READ_COMMANDS: string[] = ['read', 'show', 'describe', 'infer schema', 'show databases']
 
 /** The most rows a tool returns by default, so one query can't flood the assistant's context. */
 export const MAX_ROWS = 200
@@ -63,7 +63,7 @@ export const tools = (allowWrites: boolean): Array<Record<string, unknown>> => [
       'or "read workouts merge workouts.exercise_id with exercises._id where exercises.name = \'Squat\'". The syntax is not SQL: see query_help. ' +
       (allowWrites
         ? 'Writes (insert, update, delete, create, alter, drop) are allowed on this server.'
-        : 'This server is read-only: only read, show and describe run.') +
+        : 'This server is read-only: only read, show, describe and infer schema run.') +
       ` Each result returns at most ${MAX_ROWS} rows unless max_rows says otherwise.`,
     inputSchema: {
       type: 'object',

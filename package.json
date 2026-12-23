@@ -66,6 +66,7 @@
     "browser-or-node": "^3.0.0",
     "commander": "^14.0.3",
     "core-js": "^3.51.0",
+    "shapeprint": "^0.3.0",
     "si-funciona": "^2.10.0"
   },
   "standard": {

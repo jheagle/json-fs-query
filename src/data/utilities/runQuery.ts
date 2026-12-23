@@ -5,6 +5,7 @@ import { updateEntity } from '../queries/updateEntity'
 import { createRecord } from '../queries/createRecord'
 import { dropRecord } from '../queries/dropRecord'
 import { describeRecord } from '../queries/describeRecord'
+import { inferSchema } from '../queries/inferSchema'
 import { alter as alterRecord } from '../introspect/alter'
 import { createDatabase, dropDatabase, showDatabases, useDatabase } from '../queries/databaseStatements'
 import { showRecords } from '../queries/showRecords'
@@ -93,6 +94,8 @@ export const runQuery = async (parsed) => {
       return { [parsed.entity]: await dropRecord(parsed.entity, parsed.ifExists) }
     case 'describe':
       return { [parsed.entity]: await describeRecord(parsed.entity) }
+    case 'infer schema':
+      return { [parsed.entity]: await inferSchema(parsed.entity) }
     case 'alter':
       return { [parsed.entity]: await alterRecord(parsed.entity, parsed.alter) }
     case 'create database':
