@@ -54,7 +54,7 @@ const closers: { [char: string]: BracketChar } = { ']': '[', ')': '(', '}': '{' 
  *
  * Strings use `'` or `"` and close only with the quote they opened with. Inside a string a backslash escapes the
  * next character: `\n` and `\t` are a newline and a tab, any other `\x` is `x` (so `\'`, `\"` and `\\` are a quote
- * and a backslash). Outside strings a backslash has no meaning. Comments run from `--` to the end of the line, or
+ * and a backslash). The string's own quote written twice is that quote, as in SQL (`'it''s'`). Outside strings a backslash has no meaning. Comments run from `--` to the end of the line, or
  * from `/*` to `*\/`; anything inside a comment is ignored, and comment markers inside a string are just text. A `--`
  * starts a comment only at the start of the text or after whitespace or a `;`, since names can contain `-`
  * (`my--table` is a name). A `;` inside brackets does not end a query.
@@ -83,7 +83,12 @@ export const scanQuery = (text: string = ''): ScannedQuery => {
       const start = index
       let value = ''
       index++
-      while (index < text.length && text[index] !== char) {
+      while (index < text.length && (text[index] !== char || text[index + 1] === char)) {
+        if (text[index] === char) {
+          value += char
+          index += 2
+          continue
+        }
         if (text[index] === '\\') {
           if (index + 1 === text.length) {
             escape = true

@@ -46,7 +46,11 @@ insert <record> values (<field> = <value>, ...), (...), ...
 Several rows in one insert are all or nothing, and much faster than one insert each.
 
   insert workouts values reps = 10, date = '2024-06-02';
-  insert workouts values (reps = 10, date = '2024-06-02'), (reps = 12, date = '2024-06-03');`
+  insert workouts values (reps = 10, date = '2024-06-02'), (reps = 12, date = '2024-06-03');
+
+Or as in SQL (default leaves a field to its default):
+
+  insert into workouts (reps, date) values (10, '2024-06-02'), (12, '2024-06-03');`
   },
   update: {
     summary: 'change fields in the rows that match',
@@ -62,13 +66,15 @@ Without where, every row changes. No joins: only the named record's own fields.
 
 Without where, every row is removed.
 
-  delete workouts where date = '2024-06-02';`
+  delete workouts where date = '2024-06-02';
+  delete from workouts where _id in (1, 2);`
   },
   where: {
     summary: 'conditions: comparators, null and missing tests, and / or / not, brackets',
     text: `where <field> <comparator> <value> [and|or [not] ...]
 
 Comparators: = != (or <>) > >= < <= in [...] between [low, high] like
+  as in SQL too: in (1, 2), between 1 and 5, not in, not like, not between
   like: % matches any text, _ one character, ignoring case
 Null and missing: is null, is not null, exists, does not exist (= null is an error: use is null)
 not binds tightest, then and, then or (as in SQL); brackets group.

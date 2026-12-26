@@ -18,9 +18,11 @@ import { parseSchemaStatement, schemaStatementMatch } from './parseSchemaStateme
 import { alterMatch, parseAlter, ParsedAlter } from './parseAlter'
 import { databaseStatementMatch, parseDatabaseStatement } from './parseDatabaseStatement'
 import { parseTransactionStatement, transactionStatementMatch } from './parseTransactionStatement'
+import { insertIntoMatch, parseInsertInto } from './parseInsertInto'
 import { parseSelect, selectMatch } from './parseSelect'
 import { ClauseSteps, leftoverError, readClauses } from './readClauses'
 import { splitClauses } from './splitClauses'
+import { sqlConditions } from './sqlConditions'
 import { startsQueryMatch } from './startsQuery'
 
 // Each clause's own step, and what its body must start with (for the error when it doesn't)
@@ -30,12 +32,15 @@ const clauseSteps: ClauseSteps = {
   select: { step: findSelects, expected: 'a field' },
   on: { step: findJoinClauses, expected: 'a join condition (a.x = b.y)' },
   merge: { step: findMergeJoins, expected: 'a merge (a.x with b.y)' },
-  where: { step: findConditions, expected: 'a condition' },
+  where: { step: findConditions, expected: 'a condition', rewrite: sqlConditions },
   'group by': { step: findGroupBy, expected: 'a field' },
   sort: { step: findSortClauses, expected: 'a field' },
   limit: { step: findLimit, expected: 'a whole number' },
   offset: { step: findOffset, expected: 'a whole number' },
 }
+
+// SQL's `delete from <record>`; `delete from where a = 1` deletes from a record named from
+const deleteFromMatch: RegExp = /^(\s*delete\s+)from\s+(?!where(?![a-z0-9_-]))(?=[a-z0-9_-])/i
 
 export type ParsedQuery = {
   command: ParsedCommand | undefined
@@ -114,6 +119,12 @@ export const parseQuery = (query: string): ParsedQuery => {
   if (selectMatch.test(query)) {
     return parseSelect(Object.assign(parsedQuery, { command: 'read', where: allOf([]) }), query)
   }
+
+  // SQL's own form of insert
+  if (insertIntoMatch.test(query)) {
+    return parseInsertInto(Object.assign(parsedQuery, { command: 'insert', where: allOf([]) }), query)
+  }
+  query = query.replace(deleteFromMatch, '$1')
 
   // Clauses come at most once each, in a fixed order (see clauseOrder); each step reads only its own clause's body
   const split = splitClauses(query)

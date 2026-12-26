@@ -7,6 +7,8 @@ const arrayMatch: RegExp = new RegExp(`^${arraySource}$`)
 // A number first (`1e+5` is one token), unless it starts a word; then as splitClauses
 const tokenMatch: RegExp = new RegExp(`${placeholderSource}|${arraySource}|${numberSource}(?!${word})|${word}+|<>|!=|>=|<=|\\S`, 'gi')
 
+const joiners: string[] = ['and', 'or', 'not', '(']
+
 /** A list of literals as the array placeholder `in` and `between` take (see maskArrays). */
 const asArray = (values: string[]): string =>
   maskArrays(`[${values.map(value => /^(?:null|true|false)$/i.test(value) ? value.toLowerCase() : value).join(', ')}]`)
@@ -23,7 +25,8 @@ export const sqlConditions = (body: string): string => {
   const isValue = (index: number): boolean => literalMatch.test(tokens[index] ?? '')
   const written: string[] = []
   for (let index = 0; index < tokens.length; index++) {
-    if (lower(index + 1) === 'not' && ['in', 'like', 'between'].includes(lower(index + 2))) {
+    // Not after `and`: in `a = 1 and not like = 2`, like is a field
+    if (!joiners.includes(lower(index)) && lower(index + 1) === 'not' && ['in', 'like', 'between'].includes(lower(index + 2))) {
       written.push('not', tokens[index])
       index++
       continue
