@@ -119,6 +119,18 @@ modify gives the field's whole new definition: anything left out is cleared.
 
 For databases, see /help database`
   },
+  transaction: {
+    summary: 'begin, commit, rollback: several queries, all or nothing',
+    text: `begin; <query>; <query>; ... commit;
+begin; <query>; ... rollback;
+
+If any query between begin and commit fails, none of them changes anything. rollback undoes
+them on purpose, to try something out. start transaction is the same as begin.
+The whole transaction goes in one query() call or one -q. The prompt waits for the commit or
+rollback, then runs it all.
+
+  begin; update accounts set balance = 5 where _id = 1; update accounts set balance = 15 where _id = 2; commit;`
+  },
   describe: {
     summary: 'a record\'s fields and keys',
     text: `describe <record>
@@ -181,6 +193,10 @@ const aliases: Record<string, string> = {
   group: 'read',
   on: 'join',
   merge: 'join',
+  begin: 'transaction',
+  start: 'transaction',
+  commit: 'transaction',
+  rollback: 'transaction',
   use: 'database',
   databases: 'database'
 }

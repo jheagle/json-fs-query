@@ -28,7 +28,7 @@ Use SQLite, or a real database server, instead when:
   aren't protected from each other.
 - **The data is big.** Each row is a file, and a read loads the rows it needs into memory. The benchmarks go up to
   10,000 rows; once the files stop being something you'd read in a diff, SQLite will be faster and smaller.
-- **You need what isn't here yet**: transactions across several statements, aggregates (`count`, `sum`), outer joins,
+- **You need what isn't here yet**: aggregates (`count`, `sum`), outer joins,
   a decimal field type, multi-field foreign keys, and `cascade` / `set null` on delete (a referenced row can't
   be deleted while rows point at it, or checks can be turned off with `configure()`). These are planned, not built.
 
@@ -652,11 +652,36 @@ new fields. The `alter()` function takes the same changes as objects, e.g.
   nullable removes the `null`s when it stays optional, and otherwise fills them from the default. When a key uses the
   field, filled rows go through the same checks as an `update` (a unique key refuses the same default twice).
 
+### Several queries, all or nothing: `begin`, `commit`, `rollback`
+
+Each query on its own is all or nothing. To make several succeed or fail together, put them between `begin` and
+`commit`, in one `query()` call:
+
+```sql
+begin;
+update accounts set balance = 5 where _id = 1;
+update accounts set balance = 15 where _id = 2;
+commit;
+```
+
+If any of them fails, none of them changes anything, and `query()` rejects with that query's error. Each query sees what
+the ones before it did. End with `rollback` instead to undo the changes on purpose, for example to try out an `update`
+and read the result. `create`, `alter` and `drop` for a record can be undone as well.
+
+- `start transaction` is the same as `begin`, and `transaction` or `work` can follow each word, as in SQL.
+- Results stay one per query: `begin`, `commit` and `rollback` give `null`.
+- A transaction can't stay open between calls, so a `begin` that isn't ended in its call is an error, and nothing in that
+  call runs. For a `begin` inside a transaction, or a `commit` or `rollback` without one, the same goes.
+- `use`, `create database` and `drop database` can't be inside one: a transaction covers one database.
+- Queries in the same call before the `begin`, and transactions already committed, keep their changes.
+- If the process stops, or the disk fills up, while a `commit` is writing its files, some of them may be written and
+  others not. Each file is whole, and rows are written before what lists them.
+
 ### Reading a query over several lines: `queryStatus()`
 
 For a prompt which reads a query line by line (like the [command line](#command-line-jfsq)'s), `queryStatus()` says whether the text so far is ready to
-run, and if not, what it is waiting for: `'` or `"` (a string), `/*` (a comment), `[` or `(` (a bracket), or `;`.
-Join the lines with `'\n'`, since a `--` comment ends at the end of its line.
+run, and if not, what it is waiting for: `'` or `"` (a string), `/*` (a comment), `[` or `(` (a bracket), `;`, or `commit`
+(a transaction that isn't ended yet, which has to run in one call). Join the lines with `'\n'`, since a `--` comment ends at the end of its line.
 
 ```js
 const { queryStatus } = require('json-fs-query')
@@ -843,7 +868,7 @@ npx jfsq -d site/database < seed.txt        # run every query in a file
 
 Without `-q`, `jfsq` opens a prompt. A query runs once it ends with a `;` outside any string, bracket or comment, so a
 query can take several lines; the continuation prompt shows what it is still waiting for (`'>` for an open string,
-`(>` for a bracket, `;>` for the end), the way psql does (see [`queryStatus()`](#reading-a-query-over-several-lines-querystatus)).
+`(>` for a bracket, `;>` for the end, `commit>` for an open transaction), the way psql does (see [`queryStatus()`](#reading-a-query-over-several-lines-querystatus)).
 An error is printed and the prompt carries on. Ctrl+C clears the query being typed; on an empty prompt, Ctrl+C or
 `/exit` quits.
 
@@ -890,8 +915,8 @@ can still start with a `/* comment */`). Without a value, each says what it is s
 ### Scripts and seed files
 
 Queries piped in (`jfsq < seed.txt`, or `generate-queries | jfsq`) run the same way as at the prompt, but quietly:
-only results (on stdout) and errors (on stderr), no prompts. Every query runs even after one fails, and the last one
-runs without its closing `;`. Commands such as `/output json` work in the file too.
+only results (on stdout) and errors (on stderr), no prompts. Every query runs even after one fails (a
+transaction counts as one, and changes nothing when it fails), and the last one runs without its closing `;`. Commands such as `/output json` work in the file too.
 
 ```sql
 -- seed.txt

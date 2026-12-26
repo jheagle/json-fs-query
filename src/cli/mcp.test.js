@@ -126,6 +126,8 @@ describe('jfsq mcp', () => {
     expect(result.total).toBe(all.length)
     expect(result.note).toContain(`first 2 of ${all.length}`)
     expect(MAX_ROWS).toBe(200)
-    expect(READ_COMMANDS).toEqual(['read', 'show', 'describe', 'infer schema', 'show databases'])
+    expect(READ_COMMANDS).toEqual(['read', 'show', 'describe', 'infer schema', 'show databases', 'begin', 'commit', 'rollback'])
+    // The statements inside a transaction are still checked one by one
+    expect((await callTool('query', { query: 'begin; drop workouts; commit' })).content[0].text).toContain('drop not run')
   })
 })
