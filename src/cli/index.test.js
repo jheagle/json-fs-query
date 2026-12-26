@@ -771,7 +771,7 @@ describe('output format and markers', () => {
   test('/help with an unknown topic names the ones there are', async () => {
     const rl = startCli()
     await send(rl, '/help frobnicate')
-    expect(output('error')).toEqual([expect.stringMatching(/^Error: No help for "frobnicate": try read, insert, /)])
+    expect(output('error')).toEqual([expect.stringMatching(/^Error: No help for "frobnicate": try read, select, insert, /)])
   })
 
   test('the banner mentions /help', () => {

@@ -477,6 +477,38 @@ read workouts select _id, reps group by date sort date desc
 
 There are no aggregates (`count`, `sum`, ...) yet, so a group always lists its rows.
 
+### SQL's `select`
+
+A read can also be written as in SQL, with the same result, speed and rules:
+
+```sql
+SELECT title, points AS size FROM tasks
+  WHERE status = 'open' AND points BETWEEN 1 AND 5 AND _id NOT IN (3, 4)
+  ORDER BY points DESC, title
+  LIMIT 10 OFFSET 20
+```
+
+| SQL | The same as |
+|---|---|
+| `SELECT * FROM t` | `read t` |
+| `SELECT a, b AS c FROM t` | `read t select a, b as c` |
+| `ORDER BY a DESC` | `sort a desc` |
+| `x IN (1, 2)`, `x NOT IN (1, 2)` | `x in [1, 2]`, `not x in [1, 2]` |
+| `x BETWEEN 1 AND 5` | `x between [1, 5]` |
+| `LIMIT 20, 10` (MySQL) | `limit 10 offset 20` |
+
+`GROUP BY` gives one row for each group, as in SQL (`read ... group by` gives the groups with their rows). So
+`SELECT status FROM tasks GROUP BY status` lists each status once, like `SELECT DISTINCT status FROM tasks`. A field that
+isn't grouped has no one value to show, so selecting or ordering by it is an error (MySQL's `ONLY_FULL_GROUP_BY`):
+
+```
+SELECT status, title FROM tasks GROUP BY status
+Can't show "title": rows with the same status can have different values in it. Add title to group by, or leave it out of select
+```
+
+Not in a `SELECT` yet: joins (use `read a.b on ...` or `merge`), `COUNT` and the other functions, `HAVING`, table aliases, a
+`SELECT` inside another, and backticks around names. The other commands keep their own forms.
+
 ### Creating a record: `create`
 
 The query form of `create()`. Inside the brackets: the fields, then the keys, separated by commas. Everything is

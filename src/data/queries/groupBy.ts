@@ -35,6 +35,19 @@ const groupKey = (row: Object, field: string): string => {
 }
 
 /**
+ * Keep the first row of each different set of values (SQL's distinct, and its group by without count or sum).
+ * @param dataSet
+ * @param fields - The fields to compare; the whole row when there are none.
+ */
+export const distinctRows = (dataSet: Object[], fields: string[]): Object[] => {
+  const seen = new Set<string>()
+  return dataSet.filter(row => {
+    const key = fields.length ? JSON.stringify(fields.map(field => groupKey(row, field))) : groupKey({ row }, 'row')
+    return !seen.has(key) && Boolean(seen.add(key))
+  })
+}
+
+/**
  * Group rows by each field in turn. The groups are a list in the order their first row came, so a sort before
  * grouping orders the groups too (and the rows within each one).
  * @param dataSet

@@ -13,7 +13,7 @@ import { joinEntity } from '../queries/joinEntity'
 import { mergeJoins } from '../queries/mergeJoins'
 import { whereTree } from '../queries/where'
 import { sortBy } from '../queries/sortBy'
-import { groupBy } from '../queries/groupBy'
+import { distinctRows, groupBy } from '../queries/groupBy'
 import { limitOffset } from '../queries/limitOffset'
 import { selectFields } from '../queries/selectFields'
 import { retrieveRecord } from './retrieveRecord'
@@ -144,6 +144,7 @@ export const runQuery = async (parsed) => {
     !parsed.joinClauses.length &&
     !parsed.mergeJoins.length &&
     !parsed.sortClauses.length &&
+    !parsed.distinct &&
     !parsed.groupBy?.length
 
   // delete/update act on whatever is already in dataSet[entity] - unlike read, which loads
@@ -190,6 +191,9 @@ export const runQuery = async (parsed) => {
 
   // Sorted before grouping, so the groups come in sorted order; limit and offset count groups once there are any
   dataSet[parsed.entity] = sortBy(dataSet[parsed.entity], parsed.sortClauses)
+  if (parsed.distinct) {
+    dataSet[parsed.entity] = distinctRows(dataSet[parsed.entity], parsed.distinct)
+  }
   dataSet[parsed.entity] = groupBy(dataSet[parsed.entity], parsed.groupBy)
   // A ranged read already read only the rows in range
   if (!ranged) {

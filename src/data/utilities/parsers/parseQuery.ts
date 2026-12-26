@@ -18,13 +18,13 @@ import { parseSchemaStatement, schemaStatementMatch } from './parseSchemaStateme
 import { alterMatch, parseAlter, ParsedAlter } from './parseAlter'
 import { databaseStatementMatch, parseDatabaseStatement } from './parseDatabaseStatement'
 import { parseTransactionStatement, transactionStatementMatch } from './parseTransactionStatement'
+import { parseSelect, selectMatch } from './parseSelect'
+import { ClauseSteps, leftoverError, readClauses } from './readClauses'
 import { splitClauses } from './splitClauses'
 import { startsQueryMatch } from './startsQuery'
 
-type ClauseStep = (parsed: ParsedQuery, body: string) => string
-
 // Each clause's own step, and what its body must start with (for the error when it doesn't)
-const clauseSteps: { [keyword: string]: { step: ClauseStep, expected: string } } = {
+const clauseSteps: ClauseSteps = {
   values: { step: findInsertValues, expected: 'an assignment (field = value)' },
   set: { step: findUpdateValues, expected: 'an assignment (field = value)' },
   select: { step: findSelects, expected: 'a field' },
@@ -35,19 +35,6 @@ const clauseSteps: { [keyword: string]: { step: ClauseStep, expected: string } }
   sort: { step: findSortClauses, expected: 'a field' },
   limit: { step: findLimit, expected: 'a whole number' },
   offset: { step: findOffset, expected: 'a whole number' },
-}
-
-/**
- * The error for text a step couldn't read: another query run on without a `;`, or text that doesn't belong.
- * @param rest The text left over, masked
- * @param after What was read before it, masked
- */
-const leftoverError = (rest: string, after: string): Error => {
-  const shown = (text: string): string => unmaskStrings(text, '\'')
-  if (startsQueryMatch.test(rest)) {
-    return new Error(`Missing ; before: ${shown(rest)}`)
-  }
-  return new Error(`Unexpected "${shown(rest)}" after "${shown(after)}"`)
 }
 
 export type ParsedQuery = {
@@ -67,6 +54,8 @@ export type ParsedQuery = {
   groupBy: ParsedGroupBy | undefined
   limit: ParsedLimit | undefined
   offset: ParsedOffset | undefined
+  // Keep one row for each different set of values in these fields (an empty list: in the whole row), see distinctRows
+  distinct?: string[]
   create: ParsedCreate | undefined
   alter?: ParsedAlter
   ifNotExists?: boolean
@@ -121,6 +110,11 @@ export const parseQuery = (query: string): ParsedQuery => {
     return Object.assign(parsedQuery, { command: 'alter', entity, alter })
   }
 
+  // SQL's own form of read
+  if (selectMatch.test(query)) {
+    return parseSelect(Object.assign(parsedQuery, { command: 'read', where: allOf([]) }), query)
+  }
+
   // Clauses come at most once each, in a fixed order (see clauseOrder); each step reads only its own clause's body
   const split = splitClauses(query)
   if (!split) {
@@ -136,16 +130,7 @@ export const parseQuery = (query: string): ParsedQuery => {
   if (split.leading) {
     throw leftoverError(split.leading, split.head)
   }
-  for (const { keyword, body } of split.clauses) {
-    const { step, expected } = clauseSteps[keyword]
-    const rest = step(parsedQuery, body)
-    if (rest === body) {
-      throw new Error(`Missing ${expected} after ${keyword}${body ? `: ${unmaskStrings(body, '\'')}` : ''}`)
-    }
-    if (rest) {
-      throw leftoverError(rest, `${keyword} ${body.slice(0, body.length - rest.length).trim()}`)
-    }
-  }
+  readClauses(parsedQuery, split.clauses, clauseSteps)
   // `on` joins the record named after the queried one: without it there's nothing to join (this used to fail later,
   // reading a record with no name, as "Could not read .json")
   if ((parsedQuery.joinClauses || []).length && !parsedQuery.joinEntity) {

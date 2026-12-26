@@ -26,6 +26,18 @@ Every clause is optional and comes at most once, in that order.
 
 See also: /help where, /help join`
   },
+  select: {
+    summary: 'read rows, written as in SQL',
+    text: `select [distinct] <field> [as <name>], ... | * from <record> [where ...] [group by ...] [order by ...] [limit n] [offset n]
+
+The same as read, with SQL's words: in (1, 2), between 1 and 5, order by. group by gives one row for each group.
+No joins or functions (count, sum) yet: use read for joins.
+
+  select title, points as size from tasks where status = 'open' order by points desc limit 10;
+  select distinct status from tasks;
+
+See also: /help read, /help where`
+  },
   insert: {
     summary: 'add one row, or several in brackets',
     text: `insert <record> values <field> = <value>, ...
@@ -186,7 +198,6 @@ const columns = (rows: Array<[string, string]>): string[] => {
 
 // Other words people may look for, and the topic that covers them
 const aliases: Record<string, string> = {
-  select: 'read',
   sort: 'read',
   limit: 'read',
   offset: 'read',
