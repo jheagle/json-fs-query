@@ -11,7 +11,10 @@ export const clauseOrder: { [command: string]: string[] } = {
   delete: ['where'],
 }
 
-const clauseWords: string[] = [...new Set(Object.values(clauseOrder).flat())]
+/** The same for SQL's own form of read (see parseSelect). */
+export const selectClauseOrder: string[] = ['where', 'group by', 'order by', 'limit', 'offset']
+
+const clauseWords: string[] = [...new Set([...Object.values(clauseOrder), selectClauseOrder].flat())]
 
 // The command, the record name and an optional joined record (`read workouts.exercises`, or `read workouts .exercises`)
 const headMatch: RegExp = /^\s*(delete|insert|read|update)\s+([a-z0-9_-]+(\s*\.[a-z0-9_-]+)?)/i
@@ -49,6 +52,8 @@ export type SplitQuery = {
   clauses: SplitClause[]
 }
 
+const articleFor = (command: string): string => /^[aeiou]/.test(command) ? 'an' : 'a'
+
 /**
  * Split a masked query (see maskStrings) into its clauses, reading its top-level words once, left to right. A clause
  * word counts only as a whole word outside brackets, and not where it must be a name: as a clause's first word
@@ -64,13 +69,24 @@ export const splitClauses = (query: string): SplitQuery | undefined => {
     return undefined
   }
   const command = head[1].toLowerCase()
-  const allowed = clauseOrder[command]
-  const article = /^[aeiou]/.test(command) ? 'an' : 'a'
   if (head[3] && command !== 'read') {
-    throw new Error(`A joined record (${head[2]}) isn't allowed in ${article} ${command} query`)
+    throw new Error(`A joined record (${head[2]}) isn't allowed in ${articleFor(command)} ${command} query`)
   }
-  const tokens = [...query.slice(head[0].length).matchAll(tokenMatch)]
-    .map(({ 0: text, index }) => ({ text, lower: text.toLowerCase(), start: head[0].length + index }))
+  return splitAfterHead(query, command, head[0], clauseOrder[command])
+}
+
+/**
+ * Split what follows a query's head into its clauses (see splitClauses, which says what counts as one).
+ * @param query
+ * @param command - For the errors.
+ * @param head - The query's start, up to the first clause.
+ * @param allowed - The clauses that can follow, in order.
+ * @throws {Error} As splitClauses.
+ */
+export const splitAfterHead = (query: string, command: string, head: string, allowed: string[]): SplitQuery => {
+  const article = articleFor(command)
+  const tokens = [...query.slice(head.length).matchAll(tokenMatch)]
+    .map(({ 0: text, index }) => ({ text, lower: text.toLowerCase(), start: head.length + index }))
 
   const found: { keyword: string, start: number, end: number }[] = []
   let depth = 0
@@ -82,7 +98,7 @@ export const splitClauses = (query: string): SplitQuery | undefined => {
     if (lower === '(' || lower === ')') {
       depth += lower === '(' ? 1 : -1
     }
-    const keyword = lower === 'group' && next === 'by' ? 'group by' : lower
+    const keyword = (lower === 'group' || lower === 'order') && next === 'by' ? `${lower} by` : lower
     const isName = bodyStarts || previous === ',' || previous === 'as' || conditionWords.includes(next)
     bodyStarts = false
     if (depth > 0 || keyword === 'by' || !clauseWords.includes(keyword) || isName) {
@@ -106,7 +122,7 @@ export const splitClauses = (query: string): SplitQuery | undefined => {
     if (found.some(clause => clause.keyword === keyword)) {
       throw new Error(`Only one "${keyword}" clause is allowed${keyword === 'where' ? `: ${whereHint}` : ''}`)
     }
-    if (keyword === 'group by') {
+    if (keyword.endsWith(' by')) {
       index++
     }
     found.push({ keyword, start, end: tokens[index].start + tokens[index].text.length })
@@ -115,8 +131,8 @@ export const splitClauses = (query: string): SplitQuery | undefined => {
 
   return {
     command,
-    head: head[0].trim(),
-    leading: query.slice(head[0].length, found[0]?.start ?? query.length).trim(),
+    head: head.trim(),
+    leading: query.slice(head.length, found[0]?.start ?? query.length).trim(),
     clauses: found.map(({ keyword, end }, index) => ({
       keyword,
       body: query.slice(end, found[index + 1]?.start ?? query.length).trim()
