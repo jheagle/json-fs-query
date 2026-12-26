@@ -17,10 +17,7 @@ const headMatch: RegExp = /^\s*select(?![a-z0-9_.-])\s*(distinct(?![a-z0-9_.-]))
 const joinMatch: RegExp = /^\s*(?:(?!(?:where|group|order|limit|offset)\s)[a-z0-9_-]+\s+)*join(?![a-z0-9_.-])/i
 
 const clauseSteps: ClauseSteps = {
-  where: {
-    step: (parsed, body) => findConditions(parsed, sqlConditions(body)),
-    expected: 'a condition'
-  },
+  where: { step: findConditions, expected: 'a condition', rewrite: sqlConditions },
   'group by': { step: findGroupBy, expected: 'a field' },
   'order by': { step: findSortClauses, expected: 'a field' },
   limit: {

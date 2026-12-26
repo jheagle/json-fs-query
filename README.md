@@ -186,7 +186,7 @@ about half a second, against about 7 seconds one at a time (see `BENCHMARKS.md`)
 ### Strings
 
 Strings use single or double quotes. A string closes only with the quote it opened with, so the other quote is just
-a character inside it:
+a character inside it. That quote written twice is the quote itself, as in SQL (`'it''s done'`):
 
 ```sql
 insert notes values text = "it's done"
@@ -507,7 +507,28 @@ Can't show "title": rows with the same status can have different values in it. A
 ```
 
 Not in a `SELECT` yet: joins (use `read a.b on ...` or `merge`), `COUNT` and the other functions, `HAVING`, table aliases, a
-`SELECT` inside another, and backticks around names. The other commands keep their own forms.
+`SELECT` inside another, and backticks around names.
+
+### SQL's `insert`, `update` and `delete`
+
+Changing rows can be written as in SQL too, with the same results and checks:
+
+```sql
+INSERT INTO tasks (title, points) VALUES ('Paint', 3), ('Sand', DEFAULT);
+UPDATE tasks SET status = 'done' WHERE _id IN (1, 2);
+DELETE FROM tasks WHERE points BETWEEN 1 AND 3;
+```
+
+| SQL | The same as |
+|---|---|
+| `INSERT INTO t (a, b) VALUES (1, 2), (3, 4)` | `insert t values (a = 1, b = 2), (a = 3, b = 4)` |
+| `INSERT INTO t SET a = 1, b = 2` (MySQL) | `insert t values a = 1, b = 2` |
+| `DELETE FROM t WHERE a = 1` | `delete t where a = 1` |
+
+- `INSERT INTO` needs the names of the fields: `INSERT INTO t VALUES (1, 2)` is an error.
+- `DEFAULT` as a value leaves its field out, so it gets its default, or a new id if it's `auto`.
+- `IN (1, 2)`, `NOT IN`, `NOT LIKE`, `NOT BETWEEN` and `BETWEEN 1 AND 5` work in every `where`, in `read` too.
+- Not yet: `INSERT INTO ... SELECT`, `ON DUPLICATE KEY`, and calculations (`SET a = a + 1`).
 
 ### Creating a record: `create`
 
