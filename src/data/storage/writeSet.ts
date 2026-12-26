@@ -68,18 +68,31 @@ const removeFolder = async (location: string): Promise<void> => {
 }
 
 /**
+ * Where a written file goes in the commit's order: rows first, then record files and indexes (which list rows), then
+ * the list of records. One statement already writes in that order; a transaction's later statements can write a row
+ * again after an earlier one wrote what lists it.
+ * @param path - The file's path inside the database.
+ */
+const commitRank = (path: string): number => {
+  if (path === '__RECORDS.json') {
+    return 2
+  }
+  return path.includes('/') && !path.startsWith('__') ? 0 : 1
+}
+
+/**
  * Put a write set's changes in storage, in an order where a stop part way leaves at worst an unlisted file or folder
  * behind, never a record file or index that lists something missing:
  * - folders the statement removed and then wrote into again (none today), so the new content survives;
  * - new folders;
- * - every written file once, in the order each was last written (a record's entry list and indexes come after the
- *   entries they list);
+ * - every written file once: rows, then what lists them (see commitRank), otherwise in the order last written;
  * - deleted files (a delete has already rewritten the record file and indexes; `drop` removes its record file here);
  * - the other removed folders (`drop`'s entries and indexes, after its record file is gone).
  * Each change also goes into the read cache, which holds what's in storage.
  * @param writeSet
+ * @param database - The database's location (see storagePath).
  */
-const commit = async (writeSet: WriteSet): Promise<void> => {
+const commit = async (writeSet: WriteSet, database: string): Promise<void> => {
   const files = nodeFiles()
   const writtenInto = (folder: string): boolean => {
     const prefix = folderPrefix(folder)
@@ -93,7 +106,8 @@ const commit = async (writeSet: WriteSet): Promise<void> => {
   for (const folder of writeSet.madeFolders) {
     await files.mkdir(folder, { recursive: true })
   }
-  for (const [location, text] of writeSet.files) {
+  const rank = (location: string): number => commitRank(location.slice(database.length))
+  for (const [location, text] of [...writeSet.files].sort(([a], [b]) => rank(a) - rank(b))) {
     if (text !== null) {
       await writeAtomically(location, text)
       cacheWrite(location, text)
@@ -117,7 +131,7 @@ const commit = async (writeSet: WriteSet): Promise<void> => {
  * storage at once, each file written once however many times the task changed it. When it throws, nothing it changed
  * reaches storage: a multi-row insert or update whose third row fails leaves the first two unwritten too.
  *
- * A task inside another (a public call made from inside a statement) joins the outer write set. Node only: in a
+ * A task inside another (a query inside a transaction) joins the outer write set. Node only: in a
  * browser nothing can be written, so the task just runs.
  * @param task
  */
@@ -134,7 +148,7 @@ export const withWriteSet = async <T>(task: () => Promise<T>): Promise<T> => {
   } finally {
     writeSets.delete(database)
   }
-  await commit(writeSet)
+  await commit(writeSet, database)
   return result
 }
 

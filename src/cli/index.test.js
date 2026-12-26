@@ -564,6 +564,16 @@ describe('help and version', () => {
   })
 })
 
+describe('transactions', () => {
+  test('a transaction over several lines runs as one call, once it is ended', async () => {
+    const rl = startCli()
+    await send(rl, 'begin;', 'delete workouts;')
+    expect(mockQuery).not.toHaveBeenCalled()
+    await send(rl, 'commit;')
+    expect(mockQuery.mock.calls).toEqual([['begin;\ndelete workouts;\ncommit;']])
+  })
+})
+
 describe('piped input (jfsq < seed.txt)', () => {
   /**
    * Start a session reading from a pipe, as `jfsq < seed.txt` does.

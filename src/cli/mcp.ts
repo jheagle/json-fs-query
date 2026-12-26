@@ -20,8 +20,8 @@ export type McpOptions = DatabaseOptions & {
   maxRows?: number
 }
 
-/** Statements that only read: what the query tool runs without --allow-writes. */
-export const READ_COMMANDS: string[] = ['read', 'show', 'describe', 'infer schema', 'show databases']
+/** Statements that change nothing themselves: what the query tool runs without --allow-writes. */
+export const READ_COMMANDS: string[] = ['read', 'show', 'describe', 'infer schema', 'show databases', 'begin', 'commit', 'rollback']
 
 /** The most rows a tool returns by default, so one query can't flood the assistant's context. */
 export const MAX_ROWS = 200

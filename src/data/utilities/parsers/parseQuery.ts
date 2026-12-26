@@ -17,6 +17,7 @@ import { createMatch, parseCreate, ParsedCreate } from './parseCreate'
 import { parseSchemaStatement, schemaStatementMatch } from './parseSchemaStatement'
 import { alterMatch, parseAlter, ParsedAlter } from './parseAlter'
 import { databaseStatementMatch, parseDatabaseStatement } from './parseDatabaseStatement'
+import { parseTransactionStatement, transactionStatementMatch } from './parseTransactionStatement'
 import { splitClauses } from './splitClauses'
 import { startsQueryMatch } from './startsQuery'
 
@@ -98,6 +99,9 @@ export const parseQuery = (query: string): ParsedQuery => {
   // No find* step may see inside a string or an array: each one becomes a placeholder holding its value
   query = maskArrays(maskStrings(query))
 
+  if (transactionStatementMatch.test(query)) {
+    return Object.assign(parsedQuery, parseTransactionStatement(query))
+  }
   // Statements about databases (create / drop database, use, show databases) come first: they share their first words
   // with the record statements
   if (databaseStatementMatch.test(query)) {

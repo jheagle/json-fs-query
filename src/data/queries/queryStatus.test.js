@@ -36,6 +36,18 @@ describe('queryStatus', () => {
     expect(typed('read notes where id in [1, 2;')).toEqual({ complete: false, waitingFor: '[' })
   })
 
+  test('waits for the end of a transaction, so its queries run together', () => {
+    const open = { complete: false, waitingFor: 'commit' }
+    const done = { complete: true, waitingFor: '' }
+    expect(typed('begin;')).toEqual(open)
+    expect(typed('START transaction;', 'insert notes values text = \'commit;\';', '-- commit;')).toEqual(open)
+    expect(typed('begin;', 'delete notes;', 'commit;')).toEqual(done)
+    expect(typed('begin;', 'delete notes;', 'rollback;')).toEqual(done)
+    expect(typed('begin; commit; begin;')).toEqual(open)
+    expect(typed('begin;', 'read notes')).toEqual({ complete: false, waitingFor: ';' })
+    expect(typed('read notes where begin = 1;')).toEqual(done)
+  })
+
   test('ends a -- comment at the end of the line, so the next line still counts', () => {
     expect(typed('read notes -- the ; here is a comment', 'where id = 1')).toEqual({ complete: false, waitingFor: ';' })
     expect(typed('read notes -- comment', 'where id = 1;')).toEqual({ complete: true, waitingFor: '' })
