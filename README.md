@@ -234,6 +234,7 @@ SELECT `first name` AS `given name` FROM people ORDER BY `order`
   record from its field) or a line break, or start or end with a space. A backtick in a name is written twice.
 - Record and database names can be in backticks too, but stay letters, digits, `_` and `-`, because they are also the names
   of files.
+- Record and database names can't start with `__`: those are json-fs-query's own files, such as `__indexes` and `__lock`.
 - Double quotes are for strings here, not for names as in some databases.
 
 `quoteName()` does for a name what `quote()` does for a value:

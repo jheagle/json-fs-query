@@ -1,4 +1,5 @@
 import * as jsEnv from 'browser-or-node'
+import { assertNotReserved } from '../utilities/assertValidName'
 import { getSetting, switchDatabase } from '../utilities/config'
 import { requireNode } from '../utilities/requireNode'
 import { browserCallsRunning } from '../utilities/databaseLock'
@@ -32,6 +33,9 @@ export const createDatabase = async (name: string, ifNotExists: boolean = false)
   requireNode('"create database"')
   return withFileLock(databasesLocation(), async () => {
     const listed = await readDatabaseList()
+    if (!listed.includes(name)) {
+      assertNotReserved(name)
+    }
     if (listed.includes(name) || databaseFolderExists(name)) {
       if (!ifNotExists) {
         throw new Error(listed.includes(name)

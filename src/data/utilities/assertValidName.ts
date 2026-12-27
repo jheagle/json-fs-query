@@ -38,3 +38,15 @@ export const assertValidLookup = (lookup: unknown, where: string): void => {
     throw new Error(`Invalid index file ${JSON.stringify(lookup) ?? 'undefined'} in ${where}: use a name plus .json`)
   }
 }
+
+/**
+ * A name starting with two underscores is for json-fs-query's own files and folders (`__indexes`, `__lock`), which a new
+ * record or database of that name would get mixed up with.
+ * @param name
+ * @throws {Error}
+ */
+export const assertNotReserved = (name: string): void => {
+  if (name.startsWith('__')) {
+    throw new Error(`Can't create "${name}": names starting with __ are reserved for json-fs-query's own files`)
+  }
+}
