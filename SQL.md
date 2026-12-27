@@ -78,5 +78,19 @@ needs and what SQL has no plain way to write. Changing either to match the other
   notice in a minor release first, then a major.
 - **SQL gets a way to give nested rows** (such as `JSON_ARRAYAGG`). Then the native joins would be a choice of style.
 
-An outside parser or engine could take over some of this one day. It isn't needed now. It would have to work in a browser,
-keep rows as separate JSON files, and give errors as clear as these.
+## An idea for later: our own terms in SQL
+
+Instead of two whole styles, SQL could be the base, with a few terms of our own for what it has no way to say. Not planned,
+and not needed now. A sketch (none of this works yet):
+
+| Native today | SQL with our own term |
+|---|---|
+| `read people.tasks on people._id = tasks.owner` | `SELECT * FROM people NEST JOIN tasks ON people._id = tasks.owner` |
+| `read tasks group by owner` | `SELECT * FROM tasks GROUP BY owner WITH ROWS` |
+
+- **For it:** one style to learn, and the nested results would work with aliases and everything else `SELECT` has. The native
+  forms would then be only another spelling, so whether to keep them would be a free choice.
+- **Against it:** the queries look like SQL but fail in any other database, so each term has to be clearly ours. The code
+  that makes nested rows stays, so it saves parsing and little else.
+- **To watch for:** a new word before `JOIN` reads as an alias today (`FROM people nest JOIN tasks`), so adding one could
+  change a query that works. MySQL's `WITH ROLLUP` is the pattern for `WITH ROWS`.
