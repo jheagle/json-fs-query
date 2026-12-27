@@ -1,8 +1,10 @@
 import * as jsEnv from 'browser-or-node'
 import { storagePath } from './storagePath'
 import { nodeFiles } from './nodeFiles'
-import { cacheRemove, cacheWrite } from './readCache'
-import { withFileLock } from './callLock'
+import { cacheRemove, cacheWrite, clearReadCache } from './readCache'
+import { releaseLock, withFileLock } from './callLock'
+import { takeFileLock } from './fileLock'
+import { getSetting } from '../utilities/config'
 
 /**
  * The changes one statement has made so far, not yet in storage: files by location (their new text, or null once
@@ -81,48 +83,139 @@ const commitRank = (path: string): number => {
   return path.includes('/') && !path.startsWith('__') ? 0 : 1
 }
 
+/** A write set's changes as the journal keeps them: paths inside the database, so it can be finished wherever that is. */
+type Changes = {
+  files: Array<[path: string, text: string | null]>
+  madeFolders: string[]
+  removedFolders: string[]
+}
+
+/** The journal's file, in the database's folder. Not a .json file, so nothing takes it for a record. */
+const journalName = '__journal'
+
 /**
- * Put a write set's changes in storage, in an order where a stop part way leaves at worst an unlisted file or folder
- * behind, never a record file or index that lists something missing:
+ * Put changes in storage, in an order where a stop part way leaves at worst an unlisted file or folder behind, or a row
+ * missing from an index, never a record file or index that lists something missing:
  * - folders the statement removed and then wrote into again (none today), so the new content survives;
  * - new folders;
  * - every written file once: rows, then what lists them (see commitRank), otherwise in the order last written;
  * - deleted files (a delete has already rewritten the record file and indexes; `drop` removes its record file here);
  * - the other removed folders (`drop`'s entries and indexes, after its record file is gone).
- * Each change also goes into the read cache, which holds what's in storage.
+ * Doing it again gives the same result, so a journal can be finished from its start. Each change also goes into the read
+ * cache, which holds what's in storage.
+ * @param changes
+ * @param database - The database's location (see storagePath).
+ */
+const apply = async ({ files: changed, madeFolders, removedFolders }: Changes, database: string): Promise<void> => {
+  const files = nodeFiles()
+  const writtenInto = (folder: string): boolean => {
+    const prefix = folderPrefix(folder)
+    return madeFolders.some(made => made === folder || made.startsWith(prefix)) ||
+      changed.some(([path, text]) => text !== null && path.startsWith(prefix))
+  }
+  for (const folder of removedFolders.filter(writtenInto)) {
+    await removeFolder(`${database}${folder}`)
+  }
+  for (const folder of madeFolders) {
+    await files.mkdir(`${database}${folder}`, { recursive: true })
+  }
+  for (const [path, text] of [...changed].sort(([a], [b]) => commitRank(a) - commitRank(b))) {
+    if (text !== null) {
+      await writeAtomically(`${database}${path}`, text)
+      cacheWrite(`${database}${path}`, text)
+    }
+  }
+  for (const [path, text] of changed) {
+    if (text === null) {
+      cacheRemove(`${database}${path}`)
+      await files.rm(`${database}${path}`, { force: true })
+      cacheRemove(`${database}${path}`)
+    }
+  }
+  for (const folder of removedFolders.filter(folder => !writtenInto(folder))) {
+    await removeFolder(`${database}${folder}`)
+  }
+}
+
+/**
+ * Save a write set's changes, all of them or none, also when the program stops part way: they go to the journal first, as
+ * one file, and are then applied. A journal that is still there is finished by the next call (see finishJournal). One file
+ * needs no journal, since it's replaced whole. There's no fsync, so this holds for a program that stops, not for a power
+ * cut.
  * @param writeSet
  * @param database - The database's location (see storagePath).
  */
 const commit = async (writeSet: WriteSet, database: string): Promise<void> => {
-  const files = nodeFiles()
-  const writtenInto = (folder: string): boolean => {
-    const prefix = folderPrefix(folder)
-    return [...writeSet.madeFolders].some(made => made === folder || made.startsWith(prefix)) ||
-      [...writeSet.files].some(([location, text]) => text !== null && location.startsWith(prefix))
+  const inside = (location: string): string => location.slice(database.length)
+  const changes: Changes = {
+    files: [...writeSet.files].map(([location, text]) => [inside(location), text]),
+    madeFolders: [...writeSet.madeFolders].map(inside),
+    removedFolders: [...writeSet.removedFolders].map(inside)
   }
-  const removedFolders = [...writeSet.removedFolders]
-  for (const folder of removedFolders.filter(writtenInto)) {
-    await removeFolder(folder)
+  const single = changes.files.length === 1 && !changes.removedFolders.length
+  if (single || !getSetting('journal', true)) {
+    return apply(changes, database)
   }
-  for (const folder of writeSet.madeFolders) {
-    await files.mkdir(folder, { recursive: true })
+  await nodeFiles().mkdir(database || '.', { recursive: true })
+  await writeAtomically(`${database}${journalName}`, JSON.stringify(changes))
+  try {
+    await apply(changes, database)
+    await nodeFiles().rm(`${database}${journalName}`, { force: true })
+  } catch (error) {
+    throw new Error(`${(error as Error).message} (the change was partly saved, and the next call on this database finishes it)`)
   }
-  const rank = (location: string): number => commitRank(location.slice(database.length))
-  for (const [location, text] of [...writeSet.files].sort(([a], [b]) => rank(a) - rank(b))) {
-    if (text !== null) {
-      await writeAtomically(location, text)
-      cacheWrite(location, text)
+}
+
+/** Whether a program stopped (or is right now) between writing a journal and finishing it. */
+const hasJournal = (database: string): boolean => require('fs').existsSync(`${database}${journalName}`)
+
+/**
+ * Finish the change a stopped program had begun to save. Only while holding the lock across programs, so it isn't the
+ * change another program is saving right now.
+ * @param database - The database's location (see storagePath).
+ * @throws {Error} When the journal can't be read, which only a power cut or a person can cause.
+ */
+const finishJournal = async (database: string): Promise<void> => {
+  if (!hasJournal(database)) {
+    return
+  }
+  const location = `${database}${journalName}`
+  let changes: Changes
+  try {
+    changes = JSON.parse(await nodeFiles().readFile(location, 'utf8'))
+  } catch (error) {
+    throw new Error(`${location} holds a change that was cut off, and can't be read (${(error as Error).message}). Check the database, restore it from a copy if needed, then delete that file`)
+  }
+  await apply(changes, database)
+  await nodeFiles().rm(location, { force: true })
+}
+
+/**
+ * Before reading: finish a change that was cut off, or wait until the program that is saving one right now is done with it
+ * (not until it lets go of its lock, which can take much longer). In a folder this program can't write to, it reads what
+ * is there.
+ * @param database - The database's location (see storagePath).
+ */
+const settleJournal = async (database: string): Promise<void> => {
+  if (!hasJournal(database)) {
+    return
+  }
+  // Never waiting for one lock while holding another (see withFileLock)
+  await releaseLock()
+  try {
+    const lock = await takeFileLock(database, () => hasJournal(database))
+    try {
+      if (lock) {
+        await finishJournal(database)
+      }
+    } finally {
+      await lock?.release()
     }
-  }
-  for (const [location, text] of writeSet.files) {
-    if (text === null) {
-      cacheRemove(location)
-      await files.rm(location, { force: true })
-      cacheRemove(location)
+    clearReadCache()
+  } catch (error) {
+    if (!['EACCES', 'EROFS', 'EPERM'].includes((error as { code?: string })?.code)) {
+      throw error
     }
-  }
-  for (const folder of removedFolders.filter(folder => !writtenInto(folder))) {
-    await removeFolder(folder)
   }
 }
 
@@ -160,7 +253,11 @@ export const withWriteSet = async <T>(task: () => Promise<T>, writes: boolean = 
     }
     return result
   }
-  return writes ? withFileLock(database, run) : run()
+  if (writes) {
+    return withFileLock(database, run, () => finishJournal(database))
+  }
+  await settleJournal(database)
+  return run()
 }
 
 /**

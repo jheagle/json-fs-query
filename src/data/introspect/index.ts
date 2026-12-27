@@ -16,14 +16,14 @@ export const drop = (...args: Parameters<typeof dropRecord>): ReturnType<typeof 
 export const alter = (...args: Parameters<typeof alterRecord>): ReturnType<typeof alterRecord> =>
   withDatabaseLock(() => withWriteSet(() => alterRecord(...args)))
 export const describe = (...args: Parameters<typeof describeRecord>): ReturnType<typeof describeRecord> =>
-  withDatabaseLock(() => describeRecord(...args))
+  withDatabaseLock(() => withWriteSet(() => describeRecord(...args), false))
 export const formatDatabase = (...args: Parameters<typeof formatAll>): ReturnType<typeof formatAll> =>
   withDatabaseLock(() => withWriteSet(() => formatAll(...args)))
 export type { formatResult } from './formatDatabase'
 export const packDatabase = (): ReturnType<typeof packAll> =>
   withDatabaseLock(() => withWriteSet(() => packAll()))
 export const checkPacked = (): ReturnType<typeof checkAllPacked> =>
-  withDatabaseLock(() => checkAllPacked())
+  withDatabaseLock(() => withWriteSet(() => checkAllPacked(), false))
 export type { packResult, packCheck } from './packDatabase'
 
 export { fieldProperties, fieldDefinition, fieldName } from './definitions/field'
