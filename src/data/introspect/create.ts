@@ -1,4 +1,4 @@
-import { assertValidFieldName, assertValidLookup, assertValidName } from '../utilities/assertValidName'
+import { assertNotReserved, assertValidFieldName, assertValidLookup, assertValidName } from '../utilities/assertValidName'
 import { record, recordDefinition } from './definitions/record'
 import { keyProperties } from './definitions/key'
 import { fieldProperties } from './definitions/field'
@@ -103,6 +103,8 @@ export const create = async (recordName: string, definition: fieldProperties[] =
   if (fileExists(`${recordName}.json`)) {
     return null
   }
+  // After that check, so a record made before this rule keeps working
+  assertNotReserved(recordName)
   assertKnownKeyProperties(recordName, keys)
   const recordContent = record({ path: recordName, definition, keys })
   assertValidDefinition(recordName, recordContent)
