@@ -1,5 +1,6 @@
 import { retrieveRecord } from '../utilities/retrieveRecord'
 import { getConditionIndexedList } from '../utilities/getConditionIndexedList'
+import { writtenName } from '../utilities/fieldNames'
 import { exactNumber } from '../utilities/exactNumber'
 import { exactTypes } from '../utilities/compareAs'
 import { allOf, conditionsOf, requiredConditions } from '../utilities/conditionTree'
@@ -42,7 +43,7 @@ const fullName = (property: string, tables: Table[], fields: Field[]): string =>
   if (point < 0) {
     const found = fields.filter(({ field }) => field === property)
     if (found.length > 1) {
-      throw new Error(`"${property}" is in more than one record: write ${found.map(({ name }) => name).join(' or ')}`)
+      throw new Error(`"${property}" is in more than one record: write ${found.map(({ name }) => writtenName(name)).join(' or ')}`)
     }
     if (!found.length) {
       throw new Error(`Unknown field "${property}": ${has(tables)}`)
@@ -154,7 +155,7 @@ const nameFields = (parsed: ParsedQuery, tables: Table[], fields: Field[]): void
   const twice = names.findIndex((name, position) => names.indexOf(name) !== position)
   if (twice >= 0) {
     throw new Error(`Two of the selected fields are called "${names[twice]}": give one another name with as, ` +
-      `like ${parsed.selectClauses[twice].property} as other_${names[twice].replace(/^_/, '')}`)
+      `like ${writtenName(parsed.selectClauses[twice].property)} as ${writtenName(`other_${names[twice].replace(/^_/, '')}`)}`)
   }
 }
 

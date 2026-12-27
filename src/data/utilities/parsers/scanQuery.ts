@@ -1,5 +1,13 @@
 export type QuoteChar = '\'' | '"'
 
+/** A name in backticks. */
+export type ScannedName = {
+  start: number
+  end: number
+  // The name, with a backtick written twice as one
+  value: string
+}
+
 export type BracketChar = '[' | '(' | '{'
 
 export type ScannedString = {
@@ -21,8 +29,8 @@ export type ScannedComment = {
 }
 
 export type ScanState = {
-  // The quote of a string left open at the end of the text
-  quote: QuoteChar | undefined
+  // The quote of a string, or the backtick of a name, left open at the end of the text
+  quote: QuoteChar | '`' | undefined
   // A backslash at the very end of the text, inside an open string
   escape: boolean
   // Whether the text ends inside a block comment
@@ -35,11 +43,12 @@ export type ScanState = {
 
 export type ScannedQuery = {
   strings: ScannedString[]
+  names: ScannedName[]
   comments: ScannedComment[]
   // Indexes of every `;` outside strings, comments and brackets
   semicolons: number[]
   end: ScanState
-  // Nothing is left open: no string, block comment or bracket
+  // Nothing is left open: no string, name, block comment or bracket
   closed: boolean
   // Closed, and the last thing outside whitespace and comments is a `;`
   terminated: boolean
@@ -59,17 +68,20 @@ const closers: { [char: string]: BracketChar } = { ']': '[', ')': '(', '}': '{' 
  * starts a comment only at the start of the text or after whitespace or a `;`, since names can contain `-`
  * (`my--table` is a name). A `;` inside brackets does not end a query.
  *
+ * A name can be in backticks (`first name`), where only the backtick is special: written twice, it's one in the name.
+ *
  * Never throws: whatever is left open is reported in `end`, for a prompt which asks for more input. Use
  * assertClosed to turn it into an error.
  * @param text
  */
 export const scanQuery = (text: string = ''): ScannedQuery => {
   const strings: ScannedString[] = []
+  const names: ScannedName[] = []
   const comments: ScannedComment[] = []
   const semicolons: number[] = []
   const brackets: BracketChar[] = []
   let strayCloser: ScanState['strayCloser']
-  let openQuote: QuoteChar | undefined
+  let openQuote: ScanState['quote']
   let escape = false
   let blockComment = false
   let lastCode = -1
@@ -112,6 +124,21 @@ export const scanQuery = (text: string = ''): ScannedQuery => {
       continue
     }
 
+    if (char === '`') {
+      const start = index
+      let close = text.indexOf('`', start + 1)
+      while (close !== -1 && text[close + 1] === '`') {
+        close = text.indexOf('`', close + 2)
+      }
+      index = close === -1 ? text.length : close + 1
+      if (close === -1) {
+        openQuote = '`'
+      }
+      names.push({ start, end: index, value: text.slice(start + 1, close === -1 ? text.length : close).replace(/``/g, '`') })
+      lastCode = start
+      continue
+    }
+
     if (char === '-' && next === '-' && (index === 0 || /[\s;]/.test(text[index - 1]))) {
       const newline = text.indexOf('\n', index + 2)
       const end = newline === -1 ? text.length : newline + 1
@@ -150,6 +177,7 @@ export const scanQuery = (text: string = ''): ScannedQuery => {
   const closed = !end.quote && !end.blockComment && brackets.length === 0
   return {
     strings,
+    names,
     comments,
     semicolons,
     end,
@@ -164,6 +192,9 @@ export const scanQuery = (text: string = ''): ScannedQuery => {
  */
 export const assertClosed = (scanned: ScannedQuery): ScannedQuery => {
   const { end } = scanned
+  if (end.quote === '`') {
+    throw new Error(`Unclosed name: the \` at position ${scanned.names[scanned.names.length - 1].start} is never closed`)
+  }
   if (end.quote) {
     const open = scanned.strings[scanned.strings.length - 1]
     throw new Error(`Unclosed string: the ${end.quote} at position ${open.start} is never closed`)

@@ -220,6 +220,32 @@ await query(`read exercises where name = ${quote(name)}`)
 
 `quote(value, '"')` wraps in double quotes instead.
 
+### Names in backticks: `quoteName()`
+
+A name of letters, digits, `_` and `-` goes into a query as it is. Any other field name goes in backticks, as in MySQL, and
+so does one that is a word of the language (`order`, `group`):
+
+```sql
+create people (_id int, `first name` string, `order` int, `💪` int optional, primary key (_id));
+SELECT `first name` AS `given name` FROM people ORDER BY `order`
+```
+
+- Field names, aliases and the fields in keys can be anything up to 64 characters, but not hold a point (it separates a
+  record from its field) or a line break, or start or end with a space. A backtick in a name is written twice.
+- Record and database names can be in backticks too, but stay letters, digits, `_` and `-`, because they are also the names
+  of files.
+- Double quotes are for strings here, not for names as in some databases.
+
+`quoteName()` does for a name what `quote()` does for a value:
+
+```js
+const { query, quote, quoteName } = require('json-fs-query')
+
+await query(`read people where ${quoteName(field)} = ${quote(value)}`)
+```
+
+It throws for a name that no field can have.
+
 ### Numbers
 
 A number may be negative, have a fraction and an exponent: `12`, `-3`, `1.5`, `2.5e-4`. They work the same in
@@ -554,7 +580,7 @@ SELECT p.name, t.title FROM people p
 
 `read a.b on ...` is different: it gives each row once, with its matches in a list (see Joins: `on` and `merge`).
 
-Not in a `SELECT` yet: `RIGHT` and `FULL JOIN`, `t.*`, other functions, a `SELECT` inside another, and backticks around names.
+Not in a `SELECT` yet: `RIGHT` and `FULL JOIN`, `t.*`, other functions, and a `SELECT` inside another.
 
 ### SQL's `insert`, `update` and `delete`
 
@@ -1178,7 +1204,7 @@ The reference for every function is in [`docs/`](https://joshuaheagle.com/projec
 | `storage` | Every file read, write, delete and listing (disk in Node, `fetch()` in a browser), the per-call cache and write set |
 | `utilities` | Shared helpers the queries use - retrieving records/files/indexes and merging join results |
 
-`src/index.ts` is the package's public entry point - it re-exports `query`, `quote`, `queryStatus`, `create`, `drop`,
+`src/index.ts` is the package's public entry point - it re-exports `query`, `quote`, `quoteName`, `queryStatus`, `create`, `drop`,
 `alter`, `describe`, `formatDatabase`, `packDatabase`, `checkPacked`, `configure`, and the schema-definition types (`fieldProperties`, `keyProperties`, etc.) needed to build a `create()` call. Everything else
 under `src/data/` is an internal module, reachable but not part of the supported public API.
 

@@ -34,9 +34,9 @@ describe('inferFields (JFQ-17)', () => {
   })
 
   test('null in every row, and a name a query cannot use, are unclear', () => {
-    expect(inferFields([{ a: null, 'my field': 1, b: 1 }])).toEqual({
+    expect(inferFields([{ a: null, 'my.field': 1, b: 1 }])).toEqual({
       definition: [{ name: 'b', type: 'int', optional: false, autoGenerate: false }],
-      unclear: [{ name: 'a', reason: 'it is null in every row that has it' }, { name: 'my field', reason: 'its name can\'t be used in a query' }]
+      unclear: [{ name: 'a', reason: 'it is null in every row that has it' }, { name: 'my.field', reason: 'its name can\'t be used in a query: a point separates a record from its field' }]
     })
   })
 

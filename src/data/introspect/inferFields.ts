@@ -1,7 +1,7 @@
 import { describeObjectMap } from 'shapeprint'
 import { field, fieldDefinition } from './definitions/field'
 import { typeCheck } from './policies/typeCheck'
-import { nameMatch } from '../utilities/parsers/parseCreate'
+import { fieldNameProblem } from '../utilities/fieldNames'
 
 /** A field no type was suggested for, and why. */
 export type unclearField = { name: string, reason: string }
@@ -74,8 +74,8 @@ export const inferFields = (rows: Object[]): inferredFields => {
   for (const [name, all] of columns) {
     const values = all.filter(value => value !== null)
     const suggested = values.length ? suggestTypes(values).find(one => takesAll(one, values)) : undefined
-    if (!nameMatch.test(name)) {
-      unclear.push({ name, reason: 'its name can\'t be used in a query' })
+    if (fieldNameProblem(name)) {
+      unclear.push({ name, reason: `its name can't be used in a query: ${fieldNameProblem(name)}` })
     } else if (!values.length) {
       unclear.push({ name, reason: 'it is null in every row that has it' })
     } else if (!suggested) {

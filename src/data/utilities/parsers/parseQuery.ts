@@ -13,6 +13,7 @@ import { findSortClauses, ParsedSortClause } from './findSortClauses'
 import { findGroupBy, ParsedGroupBy } from './findGroupBy'
 import { findLimit, ParsedLimit } from './findLimit'
 import { findOffset, ParsedOffset } from './findOffset'
+import { maskNames, MaskedNames } from './maskNames'
 import { maskArrays, maskStrings, unmaskStrings } from './maskStrings'
 import { createMatch, parseCreate, ParsedCreate } from './parseCreate'
 import { createTableMatch, parseCreateTable } from './parseCreateTable'
@@ -77,9 +78,10 @@ export type ParsedQuery = {
 
 /**
  * Break a query down into its components.
- * @param query
+ * @param query - Its names in backticks already masked (see maskNames).
+ * @param restore - Puts those names back, for the statements that compare names while they're read.
  */
-export const parseQuery = (query: string): ParsedQuery => {
+const parseMasked = (query: string, restore: MaskedNames['restore']): ParsedQuery => {
   const parsedQuery: ParsedQuery = {
     command: undefined,
     entity: undefined,
@@ -111,7 +113,7 @@ export const parseQuery = (query: string): ParsedQuery => {
   }
   // A create statement has its own shape (a bracketed list of fields and keys), so it gets its own parser
   if (createMatch.test(query)) {
-    const { entity, create } = createTableMatch.test(query) ? parseCreateTable(query) : parseCreate(query)
+    const { entity, create } = createTableMatch.test(query) ? parseCreateTable(query, restore) : parseCreate(query, restore)
     return Object.assign(parsedQuery, { command: 'create', entity, create })
   }
   if (schemaStatementMatch.test(query)) {
@@ -125,7 +127,7 @@ export const parseQuery = (query: string): ParsedQuery => {
 
   // SQL's own form of read
   if (selectMatch.test(query)) {
-    return parseSelect(Object.assign(parsedQuery, { command: 'read', where: allOf([]) }), query)
+    return parseSelect(Object.assign(parsedQuery, { command: 'read', where: allOf([]) }), query, restore)
   }
 
   // SQL's own form of insert
@@ -156,4 +158,17 @@ export const parseQuery = (query: string): ParsedQuery => {
     throw new Error(`"on" needs the record to join, after the one read: ${parsedQuery.command} ${parsedQuery.entity}.<record> on ...`)
   }
   return parsedQuery
+}
+
+/**
+ * Break a query down into its components.
+ * @param query
+ */
+export const parseQuery = (query: string): ParsedQuery => {
+  const { query: masked, restore, show } = maskNames(query)
+  try {
+    return restore(parseMasked(masked, restore))
+  } catch (error) {
+    throw new Error(show((error as Error).message))
+  }
 }
