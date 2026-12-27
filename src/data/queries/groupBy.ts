@@ -26,7 +26,7 @@ const sortedKeys = (value: any): any => {
 }
 
 // Rows share a group when their values are the same, type included: 1 and '1' are two groups, as are null and missing
-const groupKey = (row: Object, field: string): string => {
+export const groupKey = (row: Object, field: string): string => {
   if (!Object.prototype.hasOwnProperty.call(row, field)) {
     return 'missing'
   }
@@ -35,7 +35,7 @@ const groupKey = (row: Object, field: string): string => {
 }
 
 /**
- * Keep the first row of each different set of values (SQL's distinct, and its group by without count or sum).
+ * Keep the first row of each different set of values (SQL's distinct).
  * @param dataSet
  * @param fields - The fields to compare; the whole row when there are none.
  */

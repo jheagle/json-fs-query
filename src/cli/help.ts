@@ -28,13 +28,15 @@ See also: /help where, /help join`
   },
   select: {
     summary: 'read rows, written as in SQL',
-    text: `select [distinct] <field> [as <name>], ... | * from <record> [where ...] [group by ...] [order by ...] [limit n] [offset n]
+    text: `select [distinct] <field> [as <name>], ... | * from <record> [where ...] [group by ...] [having ...] [order by ...] [limit n] [offset n]
 
 The same as read, with SQL's words: in (1, 2), between 1 and 5, order by. group by gives one row for each group.
-No joins or functions (count, sum) yet: use read for joins.
+count, sum, avg, min and max work on each group, or on every row without group by; having picks groups. No joins yet:
+use read for those.
 
   select title, points as size from tasks where status = 'open' order by points desc limit 10;
   select distinct status from tasks;
+  select status, count(*) as tasks, sum(points) from tasks group by status having count(*) > 1 order by tasks desc;
 
 See also: /help read, /help where`
   },

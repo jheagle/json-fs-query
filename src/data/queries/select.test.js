@@ -84,9 +84,9 @@ describe('distinct and group by', () => {
   // MySQL's ONLY_FULL_GROUP_BY, but saying which field and what to do
   test.each([
     ['SELECT status, title FROM tasks GROUP BY status',
-      'Can\'t show "title": rows with the same status can have different values in it. Add title to group by, or leave it out of select'],
+      'Can\'t show "title": rows with the same status can have different values in it. Add title to group by, show one value with min(title) or max(title), or leave it out of select'],
     ['SELECT status, title, points AS size FROM tasks GROUP BY status',
-      'Can\'t show "title", "points": rows with the same status can have different values in them. Add title, points to group by, or leave them out of select'],
+      'Can\'t show "title", "points": rows with the same status can have different values in them. Add title, points to group by, show one value with min(title) or max(title), or leave them out of select'],
     ['SELECT * FROM tasks GROUP BY status',
       'Can\'t show every field (*) with group by: rows with the same status can have different values in the others. Select the grouped ones: select status from tasks group by status'],
     ['SELECT status FROM tasks GROUP BY status ORDER BY points',
@@ -100,7 +100,7 @@ describe('distinct and group by', () => {
 
 describe('what is not SQL we know says so', () => {
   test.each([
-    ['SELECT COUNT(*) FROM tasks', "count(...) isn't supported yet"],
+    ['SELECT UPPER(title) FROM tasks', "upper(...) isn't supported: select fields, count, sum, avg, min, max, or *"],
     ['SELECT * FROM tasks JOIN people ON tasks.owner = people._id', '"join" isn\'t supported in a select yet: use read tasks.<record> on ...'],
     ['SELECT * FROM tasks WHERE _id IN (SELECT task_id FROM notes)', "A select inside another one isn't supported"],
     ['SELECT * FROM tasks WHERE _id IN ()', '"in" needs a list of values'],
@@ -110,8 +110,8 @@ describe('what is not SQL we know says so', () => {
     ['SELECT title', 'select needs from and the name of a record'],
     ['SELECT FROM tasks', 'select needs the fields to show, or *'],
     ['SELECT title status FROM tasks', 'Unexpected "status" after "select title"'],
-    ['SELECT * FROM tasks sort title', '"sort" isn\'t allowed in a select query (allowed: where, group by, order by, limit, offset)'],
-    ['SELECT * FROM tasks LIMIT 1 WHERE _id = 1', '"where" can\'t come after "limit" (order: where, group by, order by, limit, offset)'],
+    ['SELECT * FROM tasks sort title', '"sort" isn\'t allowed in a select query (allowed: where, group by, having, order by, limit, offset)'],
+    ['SELECT * FROM tasks LIMIT 1 WHERE _id = 1', '"where" can\'t come after "limit" (order: where, group by, having, order by, limit, offset)'],
     ['SELECT * FROM tasks LIMIT 1, 2 OFFSET 3', 'The offset is given twice'],
     ['SELECT title FROM tasks ORDER BY 1', 'Name the field instead of its place (1) in select'],
     ['SELECT nope FROM tasks', 'Unknown field "nope" in select: tasks has _id, title, status, points'],

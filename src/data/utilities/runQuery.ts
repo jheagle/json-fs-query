@@ -14,6 +14,7 @@ import { mergeJoins } from '../queries/mergeJoins'
 import { whereTree } from '../queries/where'
 import { sortBy } from '../queries/sortBy'
 import { distinctRows, groupBy } from '../queries/groupBy'
+import { aggregateRows, assertCallType, callType } from '../queries/aggregate'
 import { limitOffset } from '../queries/limitOffset'
 import { selectFields } from '../queries/selectFields'
 import { retrieveRecord } from './retrieveRecord'
@@ -45,9 +46,22 @@ const exactNumber = (type: string | undefined, text: string): string | number =>
  * @param recordData
  */
 const typeClauses = async (parsed, recordData) => {
-  for (const clause of [...conditionsOf(parsed.where), ...parsed.sortClauses]) {
+  const calls = parsed.aggregate?.calls ?? []
+  const fieldOf = call => recordData[parsed.entity].definition.find(({ name }) => name === call.property)
+  calls.forEach(call => assertCallType(call, fieldOf(call)))
+  for (const clause of [...conditionsOf(parsed.where), ...conditionsOf(parsed.aggregate?.having), ...parsed.sortClauses]) {
     let entity = parsed.entity
     let property = clause.property
+    const call = calls.find(({ name }) => name === property)
+    if (call) {
+      // By what the call gives: a count is a number, whatever its field is
+      clause.type = callType(call, fieldOf(call))
+      clause.values = clause.type === 'enum' ? fieldOf(call).values : undefined
+      if (clause.text) {
+        clause.value = exactNumber(clause.type, clause.text)
+      }
+      continue
+    }
     if (isEntityProperty(property)) {
       ({ entity, property } = splitEntityProperty(property))
     }
@@ -145,6 +159,7 @@ export const runQuery = async (parsed) => {
     !parsed.mergeJoins.length &&
     !parsed.sortClauses.length &&
     !parsed.distinct &&
+    !parsed.aggregate &&
     !parsed.groupBy?.length
 
   // delete/update act on whatever is already in dataSet[entity] - unlike read, which loads
@@ -189,6 +204,11 @@ export const runQuery = async (parsed) => {
     dataSet[parsed.entity] = whereTree(dataSet[parsed.entity], parsed.where, perPair ? parsed.joinEntity : undefined)
   }
 
+  // A select's groups are rows by now: having, order by, distinct and limit all work on them
+  if (parsed.aggregate) {
+    dataSet[parsed.entity] = whereTree(
+      aggregateRows(dataSet[parsed.entity], parsed.aggregate, recordData[parsed.entity].definition), parsed.aggregate.having)
+  }
   // Sorted before grouping, so the groups come in sorted order; limit and offset count groups once there are any
   dataSet[parsed.entity] = sortBy(dataSet[parsed.entity], parsed.sortClauses)
   if (parsed.distinct) {
