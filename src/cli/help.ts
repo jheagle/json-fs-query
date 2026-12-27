@@ -115,6 +115,10 @@ Keys: primary key (a), unique (a), index (a, b), foreign key (a) references othe
     index (date)
   );
 
+Or as in SQL, where a field may be null unless it's not null, and types such as varchar(50) work:
+
+  create table workouts (_id string auto primary key, reps int not null, note varchar(200));
+
 For databases, see /help database`
   },
   alter: {
@@ -127,13 +131,19 @@ alter <record> modify <field> <type> [modifiers]
 modify gives the field's whole new definition: anything left out is cleared.
 
   alter workouts add status string default 'planned';
-  alter workouts rename date to day;`
+  alter workouts rename date to day;
+
+Or as in SQL (a field may be null unless it's not null):
+
+  alter table workouts add column note varchar(200);
+  alter table workouts rename column date to day;`
   },
   drop: {
     summary: 'remove a record, its rows and indexes',
     text: `drop [if exists] <record>
 
   drop if exists exercise_muscle;
+  drop table if exists exercise_muscle;   -- as in SQL, the same
 
 For databases, see /help database`
   },
@@ -151,7 +161,7 @@ rollback, then runs it all.
   },
   describe: {
     summary: 'a record\'s fields and keys',
-    text: `describe <record>
+    text: `describe <record>     (or desc)
 
   describe workouts;`
   },
@@ -166,7 +176,7 @@ tell a type for (unclear). It changes nothing, and doesn't suggest keys, decimal
   },
   show: {
     summary: 'show records, show databases',
-    text: `show records      the name of every record, in the order they were created
+    text: `show records      the name of every record, in the order they were created (or show tables)
 show databases    the databases in the --databases folder`
   },
   database: {

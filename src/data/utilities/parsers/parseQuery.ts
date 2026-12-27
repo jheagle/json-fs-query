@@ -14,8 +14,9 @@ import { findLimit, ParsedLimit } from './findLimit'
 import { findOffset, ParsedOffset } from './findOffset'
 import { maskArrays, maskStrings, unmaskStrings } from './maskStrings'
 import { createMatch, parseCreate, ParsedCreate } from './parseCreate'
+import { createTableMatch, parseCreateTable } from './parseCreateTable'
 import { parseSchemaStatement, schemaStatementMatch } from './parseSchemaStatement'
-import { alterMatch, parseAlter, ParsedAlter } from './parseAlter'
+import { alterMatch, alterTableMatch, parseAlter, parseAlterTable, ParsedAlter } from './parseAlter'
 import { databaseStatementMatch, parseDatabaseStatement } from './parseDatabaseStatement'
 import { parseTransactionStatement, transactionStatementMatch } from './parseTransactionStatement'
 import { insertIntoMatch, parseInsertInto } from './parseInsertInto'
@@ -103,7 +104,7 @@ export const parseQuery = (query: string): ParsedQuery => {
   }
   // A create statement has its own shape (a bracketed list of fields and keys), so it gets its own parser
   if (createMatch.test(query)) {
-    const { entity, create } = parseCreate(query)
+    const { entity, create } = createTableMatch.test(query) ? parseCreateTable(query) : parseCreate(query)
     return Object.assign(parsedQuery, { command: 'create', entity, create })
   }
   if (schemaStatementMatch.test(query)) {
@@ -111,7 +112,7 @@ export const parseQuery = (query: string): ParsedQuery => {
   }
   // So does alter: one change to a record's fields
   if (alterMatch.test(query)) {
-    const { entity, alter } = parseAlter(query)
+    const { entity, alter } = alterTableMatch.test(query) ? parseAlterTable(query) : parseAlter(query)
     return Object.assign(parsedQuery, { command: 'alter', entity, alter })
   }
 

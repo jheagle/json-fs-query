@@ -19,7 +19,7 @@ export type ParsedCreateQuery = {
 
 export const createMatch: RegExp = /^\s*create(?![a-z0-9_-])/i
 
-const headMatch: RegExp = /^\s*create\s+(if\s+not\s+exists\s+)?([a-z0-9_-]+)\s*\(/i
+const nativeHead: RegExp = /^\s*create\s+(if\s+not\s+exists\s+)?([a-z0-9_-]+)\s*\(/i
 export const nameSource = '[a-z0-9_-]+'
 export const nameMatch: RegExp = new RegExp(`^${nameSource}$`, 'i')
 const numberMatch: RegExp = new RegExp(`^${numberSource}$`, 'i')
@@ -77,7 +77,7 @@ const findClose = (text: string, open: number): number => {
  * Split the text inside the brackets on the commas that are not inside a key's own brackets.
  * @param body
  */
-const splitItems = (body: string): string[] => {
+export const splitItems = (body: string): string[] => {
   const items = []
   let depth = 0
   let start = 0
@@ -262,7 +262,7 @@ export const parseField = (found: RegExpMatchArray, values: string[] | undefined
  * One key, or null when the item isn't written as a key (so it's a field).
  * @param item
  */
-const parseKey = (item: string): keyProperties | null => {
+export const parseKey = (item: string): keyProperties | null => {
   let found = item.match(primaryMatch)
   if (found) {
     return { type: 'primary', fields: parseNames(found[1], item) }
@@ -317,16 +317,58 @@ const finishKeys = (definition: fieldProperties[], keys: keyProperties[]): keyPr
   })
 }
 
+/** The fields and keys in a create statement's brackets, before the keys are checked against the fields. */
+export type CreateItems = {
+  definition: fieldProperties[]
+  keys: keyProperties[]
+}
+
+/**
+ * How one form of the create statement is written: its start, up to the opening bracket (its groups: `if not exists`,
+ * then the name), how to read the items in the brackets, and what to say when the start or the end is something else.
+ */
+export type CreateForm = {
+  head: RegExp
+  expected: string
+  readItems: (items: string[]) => CreateItems
+  after?: (rest: string) => void
+}
+
+const readItems = (items: string[]): CreateItems => {
+  const definition: fieldProperties[] = []
+  const keys: keyProperties[] = []
+  for (const item of items) {
+    const key = parseKey(item)
+    if (key) {
+      keys.push(key)
+      continue
+    }
+    const field = parseFieldItem(item)
+    if (!field) {
+      throw new Error(`Expected a field (<name> <type> ...) or a key in: ${shown(item)}`)
+    }
+    definition.push(field)
+  }
+  return { definition, keys }
+}
+
+const nativeForm: CreateForm = {
+  head: nativeHead,
+  expected: 'Expected: create [if not exists] <name> (<fields and keys>)',
+  readItems
+}
+
 /**
  * Parse a create statement (strings and arrays already masked):
  * `create [if not exists] <name> (<field>, ..., <key>, ...)`. See the README's "Creating a record". Only checks
  * what the text alone can tell; the referenced records of foreign keys are checked when it runs.
  * @param query
+ * @param form - Another way to write it (see parseCreateTable).
  */
-export const parseCreate = (query: string): ParsedCreateQuery => {
-  const head = query.match(headMatch)
+export const parseCreate = (query: string, form: CreateForm = nativeForm): ParsedCreateQuery => {
+  const head = query.match(form.head)
   if (!head) {
-    throw new Error('Expected: create [if not exists] <name> (<fields and keys>)')
+    throw new Error(form.expected)
   }
   const entity = head[2]
   if (entity === '__RECORDS') {
@@ -343,30 +385,18 @@ export const parseCreate = (query: string): ParsedCreateQuery => {
     if (startsQueryMatch.test(after)) {
       throw new Error(`Missing ; before: ${shown(after)}`)
     }
+    form.after?.(shown(after))
     throw new Error(`Unrecognized query value: ${shown(after)}`)
   }
   const body = query.slice(open + 1, close)
-  const definition: fieldProperties[] = []
-  const keys: keyProperties[] = []
-  if (body.trim()) {
-    for (const item of splitItems(body)) {
-      if (!item) {
-        throw new Error('Empty item in the field list (an extra comma?)')
-      }
-      const key = parseKey(item)
-      if (key) {
-        keys.push(key)
-        continue
-      }
-      const field = parseFieldItem(item)
-      if (!field) {
-        throw new Error(`Expected a field (<name> <type> ...) or a key in: ${shown(item)}`)
-      }
-      if (definition.some(existing => existing.name === field.name)) {
-        throw new Error(`Field "${field.name}" is given twice`)
-      }
-      definition.push(field)
-    }
+  const items = body.trim() ? splitItems(body) : []
+  if (items.includes('')) {
+    throw new Error('Empty item in the field list (an extra comma?)')
+  }
+  const { definition, keys } = form.readItems(items)
+  const twice = definition.find((field, index) => definition.findIndex(({ name }) => name === field.name) !== index)
+  if (twice) {
+    throw new Error(`Field "${twice.name}" is given twice`)
   }
   return {
     entity,
