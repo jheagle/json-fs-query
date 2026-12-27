@@ -99,7 +99,7 @@ describe('begin, commit and rollback', () => {
     try {
       await query(`begin; create notes (_id string, text string, primary key (_id));
         insert notes values _id = 'n1', text = 'a'; update notes set text = 'b' where _id = 'n1'; commit`)
-      written = rename.mock.calls.map(([, location]) => String(location).replace(databasePath, ''))
+      written = rename.mock.calls.map(([, location]) => String(location).replace(databasePath, '')).filter(path => path !== '__journal')
     } finally {
       rename.mockRestore()
     }

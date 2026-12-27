@@ -15,6 +15,8 @@ export type RuntimeSettings = {
   timezone?: string
   // How long a call that writes waits for another program that is writing, in milliseconds (see takeFileLock)
   lockTimeout?: number
+  // Whether a change to several files goes to a journal first (see commit)
+  journal?: boolean
 }
 
 const defaults: RuntimeSettings = {
@@ -121,6 +123,9 @@ export const trackDatabaseCall = (): (() => void) => {
  *
  * lockTimeout (default 20000) is how many milliseconds a call that writes waits for another program that's writing to the
  * same database, before it fails.
+ *
+ * journal (default true) is whether a change to several files is written to one file first, so the next call can finish it
+ * when the program stops part way. Turning it off makes writes faster, for example to fill a database that can be made again.
  *
  * Changing databasePath while calls are still running or queued throws (see trackDatabaseCall): await them first.
  * @param newSettings

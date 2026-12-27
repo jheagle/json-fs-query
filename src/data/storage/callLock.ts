@@ -6,7 +6,7 @@ let held: FileLock | undefined
 let callRunning = false
 
 /** Let go of the lock across programs, if this one has it. */
-const releaseLock = async (): Promise<void> => {
+export const releaseLock = async (): Promise<void> => {
   const lock = held
   held = undefined
   await lock?.release()
@@ -21,12 +21,23 @@ const releaseLock = async (): Promise<void> => {
  * (`use`) lets go of the first one.
  * @param folder - Where the database is (see storagePath).
  * @param task - Gets a check that the lock is still ours, to run before anything is saved.
+ * @param onTaken - Runs when the lock was just taken, before the task.
  */
-export const withFileLock = async <T>(folder: string, task: (assertHeld: () => Promise<void>) => Promise<T>): Promise<T> => {
+export const withFileLock = async <T>(
+  folder: string,
+  task: (assertHeld: () => Promise<void>) => Promise<T>,
+  onTaken?: () => Promise<void>
+): Promise<T> => {
   if (held?.folder !== folder) {
     await releaseLock()
     held = await takeFileLock(folder)
     clearReadCache()
+    try {
+      await onTaken?.()
+    } catch (error) {
+      await releaseLock()
+      throw error
+    }
   }
   try {
     return await task(held.assertHeld)

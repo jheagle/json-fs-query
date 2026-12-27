@@ -948,7 +948,8 @@ configure({
   database: undefined,         // the one of them in use
   fetchOptions: undefined,     // passed to every fetch() in a browser, such as { cache: 'no-cache' }
   timezone: undefined,         // whose date `default today` is, such as 'America/Toronto' (default: the machine's)
-  lockTimeout: 20000           // how long a write waits for another program that's writing, in milliseconds (default 20000)
+  lockTimeout: 20000,          // how long a write waits for another program that's writing, in milliseconds (default 20000)
+  journal: true                // finish a change to several files that a stopped program had begun (default true)
 })
 ```
 
@@ -1149,11 +1150,26 @@ seconds at most (`lockTimeout`), and then fail with an error that says which pro
 
 - **A program that stops while it has the lock** doesn't block the others: they notice and take over. On the same machine
   that's at once; for a program on another machine or in another container it takes about 15 seconds.
-- **A call that only reads takes no lock**, so it never waits and works in a folder it can't write to. In the moment
-  another program is saving, it can see some of the change and not yet the rest.
+- **A call that only reads takes no lock**, so it works in a folder it can't write to. If another program is saving when it
+  starts, it waits for that save, not for the whole call. A save that starts while it's reading can still show it some of
+  the change and not yet the rest.
 - **All of them need this version or a later one:** an older one doesn't know about the lock.
 - `__lock` is only there while something writes. If a program was stopped, it stays until the next write; it's safe to
   leave, and best kept out of git.
+
+### When a program stops while saving
+
+A change to several files (a row, its record's list, each index) is first written to one file, `__journal`, in the
+database's folder, and then applied. If the program is killed or crashes in between, the next call on that database
+finishes the change, so it's saved whole or not at all.
+
+- **Don't delete `__journal`** or leave it out of a copy: it holds a change that isn't in the other files yet. It's normally
+  gone within milliseconds.
+- **A browser doesn't look for it.** Before you publish a database after a crash, run any query on it in Node.
+- **It isn't for power cuts:** the operating system may not have put the files on the disk yet.
+- It adds a millisecond or two to a write. `configure({ journal: false })` turns it off, for example to fill a database you
+  can make again.
+- A stopped program can also leave files ending in `.tmp`. Nothing reads them, and you can delete them.
 
 ## In the browser
 
