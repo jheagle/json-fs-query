@@ -22,7 +22,7 @@ Every clause is optional and comes at most once, in that order.
   read workouts;
   read workouts select date, reps as count where reps > 8;
   read workouts sort date desc, reps limit 10 offset 20;
-  read workouts select _id, reps group by date sort date desc;
+  read workouts select id, reps group by date sort date desc;
 
 See also: /help where, /help join`
   },
@@ -38,7 +38,7 @@ join gives one row for each match; left join also keeps the rows without one, wi
   select title, points as size from tasks where status = 'open' order by points desc limit 10;
   select distinct status from tasks;
   select status, count(*) as tasks, sum(points) from tasks group by status having count(*) > 1 order by tasks desc;
-  select t.title, p.name from tasks t left join people p on t.owner = p._id;
+  select t.title, p.name from tasks t left join people p on t.owner = p.id;
 
 See also: /help read, /help where`
   },
@@ -71,7 +71,7 @@ Without where, every row changes. No joins: only the named record's own fields.
 Without where, every row is removed.
 
   delete workouts where date = '2024-06-02';
-  delete from workouts where _id in (1, 2);`
+  delete from workouts where id in (1, 2);`
   },
   where: {
     summary: 'conditions: comparators, null and missing tests, and / or / not, brackets',
@@ -97,8 +97,8 @@ read <record> merge <record>.<field> with <other>.<field> [merge ...]
 on attaches the matching rows as a list; and on goes through linking records.
 merge copies one matching row's fields onto each row, named entity.field.
 
-  read workouts.exercises on workouts.exercise_id = exercises._id;
-  read workouts merge workouts.exercise_id with exercises._id where exercises.name = 'Squat';`
+  read workouts.exercises on workouts.exercise_id = exercises.id;
+  read workouts merge workouts.exercise_id with exercises.id where exercises.name = 'Squat';`
   },
   create: {
     summary: 'create a record: its fields and keys',
@@ -110,19 +110,20 @@ Types: string, int, number, boolean, object, array, enum('a', 'b'), date (YYYY-M
 Modifiers: optional, null / not null, auto (a generated id, string only), default <value>
   (default today for a date, default now for a timestamp)
 Keys: primary key (a), unique (a), index (a, b), foreign key (a) references other (b)
+  (any field can be the primary key, whatever its name)
 
   create if not exists workouts (
-    _id string auto,
+    id string auto,
     reps int,
     date string,
     note string optional default '',
-    primary key (_id),
+    primary key (id),
     index (date)
   );
 
 Or as in SQL, where a field may be null unless it's not null, and types such as varchar(50) work:
 
-  create table workouts (_id string auto primary key, reps int not null, note varchar(200));
+  create table workouts (id string auto primary key, reps int not null, note varchar(200));
 
 For databases, see /help database`
   },
@@ -162,7 +163,7 @@ them on purpose, to try something out. start transaction is the same as begin.
 The whole transaction goes in one query() call or one -q. The prompt waits for the commit or
 rollback, then runs it all.
 
-  begin; update accounts set balance = 5 where _id = 1; update accounts set balance = 15 where _id = 2; commit;`
+  begin; update accounts set balance = 5 where id = 1; update accounts set balance = 15 where id = 2; commit;`
   },
   describe: {
     summary: 'a record\'s fields and keys',

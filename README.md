@@ -65,14 +65,14 @@ const { configure, query, packDatabase } = require('json-fs-query')
 
 configure({ databasePath: 'site/database/' })
 
-await query(`create if not exists authors (_id string auto, name string, primary key (_id));
-  create if not exists posts (_id string auto, author_id string, title string, published string,
-    primary key (_id), index (published), foreign key (author_id) references authors (_id))`)
+await query(`create if not exists authors (id string auto, name string, primary key (id));
+  create if not exists posts (id string auto, author_id string, title string, published string,
+    primary key (id), index (published), foreign key (author_id) references authors (id))`)
 
 const [[author]] = await query("insert authors values name = 'Joshua'")
 await query(`insert posts values
-  (author_id = '${author._id}', title = 'First post', published = '2026-11-01'),
-  (author_id = '${author._id}', title = 'Second post', published = '2026-11-08')`)
+  (author_id = '${author.id}', title = 'First post', published = '2026-11-01'),
+  (author_id = '${author.id}', title = 'Second post', published = '2026-11-08')`)
 
 await packDatabase()   // one file per record, for the browser
 ```
@@ -83,7 +83,7 @@ Commit `site/database/` and deploy `site/` as usual. The page reads it with no s
 <script src="https://unpkg.com/json-fs-query"></script>
 <script>
   jsonFsQuery.configure({ databasePath: 'database/' })
-  jsonFsQuery.query("read posts merge posts.author_id with authors._id sort published desc limit 10")
+  jsonFsQuery.query("read posts merge posts.author_id with authors.id sort published desc limit 10")
     .then(([posts]) => console.log(posts))   // each post with its author's name as "authors.name"
 </script>
 ```
@@ -106,11 +106,11 @@ It comes with a command line, `jfsq` (also `json-fs-query`): `npx jfsq` opens a 
 const { create, query, drop } = require('json-fs-query')
 
 await create('workouts', [
-  { name: '_id', type: 'string', optional: false, autoGenerate: true },
+  { name: 'id', type: 'string', optional: false, autoGenerate: true },
   { name: 'reps', type: 'int', optional: false },
   { name: 'date', type: 'string', optional: false }
 ], [
-  { type: 'primary', fields: ['_id'], lookup: 'pk__id.json' }
+  { type: 'primary', fields: ['id'], lookup: 'pk_id.json' }
 ])
 
 await query("insert workouts values reps = 10, date = '2024-06-02'")
@@ -163,7 +163,7 @@ Record and field names are case-sensitive.
 Every record and field a query names must exist, as in SQL. A field means the queried record's own unless it's written
 `<record>.<field>`, and it has to be one that record defines (it doesn't have to be stored in every row: an optional
 field is fine). Otherwise the query fails before reading or writing anything, naming what's wrong and what's there:
-`Record "workout" doesn't exist`, or `Unknown field "rep" in where: workouts has _id, exercise_id, date, reps`. In
+`Record "workout" doesn't exist`, or `Unknown field "rep" in where: workouts has id, exercise_id, date, reps`. In
 `select`, the joined record's name stands for its rows, `<record>.<field>` picks the queried record's own field (named
 as written: use `as` to rename it) or a merged record's, and a joined record's single field is an error, since its rows
 are a list (merge it to put its fields on each row).
@@ -226,7 +226,7 @@ A name of letters, digits, `_` and `-` goes into a query as it is. Any other fie
 so does one that is a word of the language (`order`, `group`):
 
 ```sql
-create people (_id int, `first name` string, `order` int, `💪` int optional, primary key (_id));
+create people (id int, `first name` string, `order` int, `💪` int optional, primary key (id));
 SELECT `first name` AS `given name` FROM people ORDER BY `order`
 ```
 
@@ -254,7 +254,7 @@ A number may be negative, have a fraction and an exponent: `12`, `-3`, `1.5`, `2
 
 ```sql
 read workouts where reps > -1
-update workouts set weight = 102.5 where _id = 4
+update workouts set weight = 102.5 where id = 4
 ```
 
 A whole number past 9007199254740991 (`Number.MAX_SAFE_INTEGER`), however it is written (`1e20`,
@@ -279,9 +279,9 @@ Objects are JSON, with their keys quoted (either quote), and can hold strings, n
 They can be stored in `values`, `set` and defaults, but not matched in `where` (an object there is an error):
 
 ```sql
-insert settings values _id = 1, prefs = {"units": 'kg', "plates": {"bar": 45, "steps": [2.5, 5]}}
-update settings set prefs = {"units": 'lb'} where _id = 1
-create settings (_id int, prefs object default {}, primary key (_id))
+insert settings values id = 1, prefs = {"units": 'kg', "plates": {"bar": 45, "steps": [2.5, 5]}}
+update settings set prefs = {"units": 'lb'} where id = 1
+create settings (id int, prefs object default {}, primary key (id))
 ```
 
 ### Comments
@@ -395,31 +395,31 @@ nothing.
 more with `and on` to go through linking records):
 
 ```sql
-read workouts.exercises on workouts.exercise_id = exercises._id
-read workouts.muscles on workouts.exercise_id = exercises._id
-  and on exercises._id = exercise_muscle.exercise_id
-  and on exercise_muscle.muscle_id = muscles._id
+read workouts.exercises on workouts.exercise_id = exercises.id
+read workouts.muscles on workouts.exercise_id = exercises.id
+  and on exercises.id = exercise_muscle.exercise_id
+  and on exercise_muscle.muscle_id = muscles.id
 ```
 
 `merge` copies one matching record's fields onto each row instead, named `entity.field`:
 
 ```sql
-read workouts merge workouts.exercise_id with exercises._id
+read workouts merge workouts.exercise_id with exercises.id
 ```
 
 A condition can use the fields of the record being read, the joined record and merged records, written
 `entity.field`:
 
 ```sql
-read workouts.exercises on workouts.exercise_id = exercises._id
+read workouts.exercises on workouts.exercise_id = exercises.id
   where date = '2024-06-05' and exercises.name like 'b%'
-read workouts merge workouts.exercise_id with exercises._id where exercises.name = 'Squat'
+read workouts merge workouts.exercise_id with exercises.id where exercises.name = 'Squat'
 ```
 
 A condition on the joined record's fields works like SQL's inner join. The clause is checked for each pair of a row
 and one of its joined rows. Each row keeps only the joined rows the clause is true for, and a row left with none
 isn't returned. That includes a row with no joined rows at all, even when an `or` matches its own fields.
-`read exercises.workouts on exercises._id = workouts.exercise_id where workouts.date = '2024-06-02'` returns each
+`read exercises.workouts on exercises.id = workouts.exercise_id where workouts.date = '2024-06-02'` returns each
 exercise with only that day's workouts.
 
 These are errors:
@@ -441,7 +441,7 @@ Every clause is optional and can come at most once, in this order (as in SQL):
 
 ```sql
 read workouts.exercises select date, reps
-  on workouts.exercise_id = exercises._id
+  on workouts.exercise_id = exercises.id
   where reps > 8 and (exercises.name = 'Squat' or exercises.name = 'Deadlift')
   group by date
   sort date desc
@@ -460,7 +460,7 @@ row's file, not the whole record. With anything that decides which rows count or
 `where` (or with an unindexed one) returns rows in the record's order, but an indexed `where` returns them in the order
 they joined that index value. So after an update moves a row to a new value, the same rows can come back in a
 different order depending on whether an index was used. When order matters, `sort`; for paging with `limit` and
-`offset`, end the sort with a unique field (`sort date desc, _id`) so rows with equal values keep the same order from
+`offset`, end the sort with a unique field (`sort date desc, id`) so rows with equal values keep the same order from
 page to page.
 
 Anything else is an error that says what's wrong:
@@ -482,13 +482,13 @@ A clause word is still a name where a name has to go: as a clause's first word (
 Each group has the field, the value, and its rows, in the order the rows were sorted. For example:
 
 ```sql
-read workouts select _id, reps group by date sort date desc
+read workouts select id, reps group by date sort date desc
 ```
 
 ```js
 [
-  { field: 'date', value: '2024-06-05', rows: [{ _id: 4, reps: 10 }, { _id: 5, reps: 10 }] },
-  { field: 'date', value: '2024-06-02', rows: [{ _id: 1, reps: 10 }] }
+  { field: 'date', value: '2024-06-05', rows: [{ id: 4, reps: 10 }, { id: 5, reps: 10 }] },
+  { field: 'date', value: '2024-06-02', rows: [{ id: 1, reps: 10 }] }
 ]
 ```
 
@@ -512,7 +512,7 @@ forms differ, and why):
 
 ```sql
 SELECT title, points AS size FROM tasks
-  WHERE status = 'open' AND points BETWEEN 1 AND 5 AND _id NOT IN (3, 4)
+  WHERE status = 'open' AND points BETWEEN 1 AND 5 AND id NOT IN (3, 4)
   ORDER BY points DESC, title
   LIMIT 10 OFFSET 20
 ```
@@ -565,12 +565,12 @@ the joined fields:
 
 ```sql
 SELECT p.name, t.title FROM people p
-  LEFT JOIN tasks t ON t.owner = p._id AND t.status = 'open'
+  LEFT JOIN tasks t ON t.owner = p.id AND t.status = 'open'
   ORDER BY p.name
 ```
 
 - Join as many records as you need, each `ON` using the ones before it. A linking record's own fields are there too:
-  `... JOIN exercise_muscle em ON em.exercise_id = e._id JOIN muscles m ON m._id = em.muscle_id` can select
+  `... JOIN exercise_muscle em ON em.exercise_id = e.id JOIN muscles m ON m.id = em.muscle_id` can select
   `em.muscle_rank`.
 - A name in one record only can go without its record (`title`). One in several is an error that lists the choices.
 - An alias (`people p`, `people AS p`) replaces the record's name, and lets a record join itself.
@@ -590,7 +590,7 @@ Changing rows can be written as in SQL too, with the same results and checks:
 
 ```sql
 INSERT INTO tasks (title, points) VALUES ('Paint', 3), ('Sand', DEFAULT);
-UPDATE tasks SET status = 'done' WHERE _id IN (1, 2);
+UPDATE tasks SET status = 'done' WHERE id IN (1, 2);
 DELETE FROM tasks WHERE points BETWEEN 1 AND 3;
 ```
 
@@ -612,16 +612,16 @@ case-insensitive except names.
 
 ```sql
 create if not exists exercise_muscle (
-  _id string auto,
+  id string auto,
   exercise_id string,
   muscle_id string,
   muscle_rank int,
   note string optional default '',
   replaced_by string null default null,
-  primary key (_id),
+  primary key (id),
   index (muscle_id, muscle_rank),
-  foreign key (exercise_id) references exercises (_id),
-  foreign key (muscle_id) references muscles (_id)
+  foreign key (exercise_id) references exercises (id),
+  foreign key (muscle_id) references muscles (id)
 );
 ```
 
@@ -645,6 +645,9 @@ any other is an error. `int` holds whole numbers up to `Number.MAX_SAFE_INTEGER`
 | `index (a)` | `index_a.json` |
 | `foreign key (a) references other (b)` | `fk_a.json` (other's record file: `other.json`) |
 
+The primary key can be any field, or several. The examples call it `id`, but no name is special: `primary key (...)` is
+what makes a field the key.
+
 Several fields join with `_`: `index (a, b)` is `index_a_b.json`. Foreign keys are single-field for now.
 
 The result is the new record's definition, as from `create()`. Creating a record that already exists is an error;
@@ -657,12 +660,12 @@ Records can be made and changed as in SQL too. The result is an ordinary record,
 
 ```sql
 CREATE TABLE IF NOT EXISTS tasks (
-  _id string auto PRIMARY KEY,
+  id string auto PRIMARY KEY,
   title VARCHAR(100) NOT NULL,
   note TEXT,
   points INT DEFAULT 1,
   added TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  list_id string REFERENCES lists (_id),
+  list_id string REFERENCES lists (id),
   INDEX (points)
 );
 ```
@@ -700,8 +703,8 @@ For money and other values that must not be rounded, as in MySQL. `precision` is
 `scale` how many of them are after the point:
 
 ```sql
-create orders (_id int, total decimal(10, 2) default 0, primary key (_id));
-insert orders values _id = 1, total = 12.5;   -- stored as '12.50'
+create orders (id int, total decimal(10, 2) default 0, primary key (id));
+insert orders values id = 1, total = 12.5;   -- stored as '12.50'
 read orders where total = 12.5 sort total desc;
 ```
 
@@ -722,12 +725,12 @@ For whole numbers an `int` can't hold exactly, such as ids from another system. 
 -9223372036854775808 to 9223372036854775807:
 
 ```sql
-create posts (_id bigint, title string, primary key (_id));
-insert posts values _id = 9007199254740993, title = 'Exact';
-read posts where _id = 9007199254740993;   -- _id is '9007199254740993'
+create posts (id bigint, title string, primary key (id));
+insert posts values id = 9007199254740993, title = 'Exact';
+read posts where id = 9007199254740993;   -- id is '9007199254740993'
 ```
 
-- **Stored as text**, so every digit stays. `BigInt(row._id)` gives a number to calculate with.
+- **Stored as text**, so every digit stays. `BigInt(row.id)` gives a number to calculate with.
 - **Compared and sorted by value**: `5`, `'5'` and `'005'` are the same, and `'10'` comes after `'9'`.
 - A fraction or a value out of range is an error.
 - Inside an `in` or `between` list, quote a number past 9007199254740991. The functions take it as text or a `BigInt`.
@@ -735,8 +738,8 @@ read posts where _id = 9007199254740993;   -- _id is '9007199254740993'
 ### Dates and times: `date`, `timestamp`
 
 ```sql
-create runs (_id int, day date default today, started timestamp default now, primary key (_id));
-insert runs values _id = 1, day = '2024-06-02', started = '2024-06-02T10:00:00-04:00';
+create runs (id int, day date default today, started timestamp default now, primary key (id));
+insert runs values id = 1, day = '2024-06-02', started = '2024-06-02T10:00:00-04:00';
 read runs where started >= '2024-06-02T14:00:00Z' sort day desc;   -- finds it: the same moment
 ```
 
@@ -757,7 +760,7 @@ Dates stored in a `string` field keep working as before.
 A field can be limited to a list of strings, as in MySQL:
 
 ```sql
-create orders (_id int, status enum('new', 'paid', 'shipped') default 'new', primary key (_id));
+create orders (id int, status enum('new', 'paid', 'shipped') default 'new', primary key (id));
 ```
 
 Any value not in the list (a different case included) is an error on insert, update, a default, or `alter ... add`.
@@ -830,8 +833,8 @@ Each query on its own is all or nothing. To make several succeed or fail togethe
 
 ```sql
 begin;
-update accounts set balance = 5 where _id = 1;
-update accounts set balance = 15 where _id = 2;
+update accounts set balance = 5 where id = 1;
+update accounts set balance = 15 where id = 2;
 commit;
 ```
 
@@ -883,7 +886,7 @@ queryStatus('read notes;')                   // { complete: true, waitingFor: ''
 
 - `and`, `or`, `not` and brackets in a where clause (above). `or where` works again, now as `or` (until 3.0).
 - A condition on a joined record's field works, as an inner join. Before, an unindexed one matched nothing, and an
-  indexed one (`exercises._id = 1`) returned every row, most of them with an empty list of joined rows. Only rows
+  indexed one (`exercises.id = 1`) returned every row, most of them with an empty list of joined rows. Only rows
   with a matching joined row are returned now.
 - A condition on the read record's own field written with its name (`workouts.date`) works. It matched nothing before.
 - A condition on a record that isn't in the query, or only links a join, is an error. Before, it matched nothing or
@@ -926,7 +929,7 @@ Queries that worked in 2.x can be errors now (each error names the problem), and
 
 ### Upgrading from 3.3
 
-- An `auto` field keeps a value given for it on insert. Before 3.3.1, `insert foo values _id = 'mine', ...` stored the row
+- An `auto` field keeps a value given for it on insert. Before 3.3.1, `insert foo values id = 'mine', ...` stored the row
   under a new UUID without a word, so copying rows with their ids (or migrating data whose other records point at those
   ids) lost them. A row that leaves the field out, or gives `null`, still gets a new UUID.
 
@@ -1049,7 +1052,7 @@ An error is printed and the prompt carries on. Ctrl+C clears the query being typ
 JSON-Query> read workouts
          ;>   where reps > 8;
 +--------------------------------------+------+------------+
-| _id                                  | reps | date       |
+| id                                   | reps | date       |
 +--------------------------------------+------+------------+
 | 9f3c1e2a-5b7d-4e8f-a1c2-3d4e5f6a7b8c | 10   | 2024-06-02 |
 +--------------------------------------+------+------------+
@@ -1093,7 +1096,7 @@ transaction counts as one, and changes nothing when it fails), and the last one 
 
 ```sql
 -- seed.txt
-create if not exists workouts (_id string auto, reps int, date string, primary key (_id));
+create if not exists workouts (id string auto, reps int, date string, primary key (id));
 insert workouts values (reps = 10, date = '2024-06-02'), (reps = 12, date = '2024-06-05');
 ```
 
