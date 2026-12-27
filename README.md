@@ -530,8 +530,31 @@ SELECT status, COUNT(*) AS tasks, SUM(points) AS points FROM tasks
 - `SUM` of a boolean counts the true ones. `MIN` and `MAX` also work on text, dates and enums (in the enum's listed order,
   as it sorts).
 
-Not in a `SELECT` yet: joins (use `read a.b on ...` or `merge`), other functions, table aliases, a `SELECT` inside another,
-and backticks around names.
+#### Joins
+
+`JOIN` (or `INNER JOIN`) gives one flat row for each match, and `LEFT JOIN` also keeps the rows without one, with `null` in
+the joined fields:
+
+```sql
+SELECT p.name, t.title FROM people p
+  LEFT JOIN tasks t ON t.owner = p._id AND t.status = 'open'
+  ORDER BY p.name
+```
+
+- Join as many records as you need, each `ON` using the ones before it. A linking record's own fields are there too:
+  `... JOIN exercise_muscle em ON em.exercise_id = e._id JOIN muscles m ON m._id = em.muscle_id` can select
+  `em.muscle_rank`.
+- A name in one record only can go without its record (`title`). One in several is an error that lists the choices.
+- An alias (`people p`, `people AS p`) replaces the record's name, and lets a record join itself.
+- A field is named without its record in the result (`t.title` is `title`), so two with the same name need `AS`. With `*`,
+  the first record's fields have their own names, and the joined ones their record's too (`t.title`).
+- `ON` takes conditions joined with `AND`, between two fields or a field and a value. An `=` between two records finds its
+  matches by a lookup, so that's the fast one.
+- `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `DISTINCT` and `LIMIT` work on the joined rows.
+
+`read a.b on ...` is different: it gives each row once, with its matches in a list (see Joins: `on` and `merge`).
+
+Not in a `SELECT` yet: `RIGHT` and `FULL JOIN`, `t.*`, other functions, a `SELECT` inside another, and backticks around names.
 
 ### SQL's `insert`, `update` and `delete`
 

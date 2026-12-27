@@ -15,29 +15,19 @@ import { whereTree } from '../queries/where'
 import { sortBy } from '../queries/sortBy'
 import { distinctRows, groupBy } from '../queries/groupBy'
 import { aggregateRows, assertCallType, callType } from '../queries/aggregate'
+import { selectJoin } from '../queries/selectJoin'
 import { limitOffset } from '../queries/limitOffset'
 import { selectFields } from '../queries/selectFields'
 import { retrieveRecord } from './retrieveRecord'
 import { getConditionIndexedList } from './getConditionIndexedList'
 import { isEntityProperty } from './parsers/isEntityProperty'
-import { parseNumber } from './parsers/parseLiteralValue'
 import { splitEntityProperty } from './parsers/splitEntityProperty'
-import { exactTypes } from './compareAs'
+import { exactNumber } from './exactNumber'
 import { fieldType, fieldValues } from './fieldType'
 import { conditionsOf } from './conditionTree'
 import { conditionEntities } from './conditionEntities'
 import { requireNode } from './requireNode'
 import { assertKnownFields } from './knownFields'
-
-/**
- * A number that a JavaScript number may not hold exactly, as a field of this type takes it: its text for a decimal or
- * bigint, or else the nearest number.
- * @param type
- * @param text - The number as written in the query (see longNumberText).
- * @throws {Error} For a whole number past Number.MAX_SAFE_INTEGER, for any other type (see parseNumber).
- */
-const exactNumber = (type: string | undefined, text: string): string | number =>
-  exactTypes.includes(type) ? text : parseNumber(text)
 
 /**
  * Give each condition and sort clause its field's declared type, so where and sortBy compare by it
@@ -94,6 +84,9 @@ const useLongNumbers = (parsed, record) => {
 }
 
 export const runQuery = async (parsed) => {
+  if (parsed.joined) {
+    return { [parsed.entity]: await selectJoin(parsed) }
+  }
   // Checked before anything is read: which entity each condition is on, and whether it needs per-pair evaluation
   const perPair = typeof parsed.where !== 'undefined' && conditionEntities(parsed)
   // Writes and schema changes need the filesystem; say so plainly in a browser

@@ -20,11 +20,10 @@ const argumentMatch: RegExp = /^(?:(distinct)\s+)?([a-z0-9._-]+)$/i
  * Put a name in place of each call, so the clauses read it as they read a field: `having count(*) > 1` is a condition on
  * the call's name. The same call twice gets one name.
  * @param query - Masked (see maskStrings).
- * @param ownField - Writes a field without the record's own name in front.
  * @returns The query with the names in it, and the calls.
  * @throws {Error} For a call on something else than one field.
  */
-export const readCalls = (query: string, ownField: (property: string) => string): { query: string, calls: AggregateCall[] } => {
+export const readCalls = (query: string): { query: string, calls: AggregateCall[] } => {
   const calls: AggregateCall[] = []
   // A start no field in the query has
   let prefix = 'call'
@@ -40,7 +39,7 @@ export const readCalls = (query: string, ownField: (property: string) => string)
     if (!everyRow && (!found || /^\d+$/.test(found[2]))) {
       throw new Error(`${call}(...) needs one field${call === 'count' ? ', or * for every row' : ''}: ${call}(${call === 'count' ? '*' : 'points'})`)
     }
-    const property = everyRow ? undefined : ownField(found[2])
+    const property = everyRow ? undefined : found[2]
     const distinct = !everyRow && Boolean(found[1])
     const same = calls.find(other => other.call === call && other.property === property && other.distinct === distinct)
     if (same) {

@@ -28,15 +28,17 @@ See also: /help where, /help join`
   },
   select: {
     summary: 'read rows, written as in SQL',
-    text: `select [distinct] <field> [as <name>], ... | * from <record> [where ...] [group by ...] [having ...] [order by ...] [limit n] [offset n]
+    text: `select [distinct] <field> [as <name>], ... | * from <record> [as <name>]
+  [[inner | left] join <record> [as <name>] on <field> = <field> [and ...]] ... [where ...] [group by ...] [having ...] [order by ...] [limit n] [offset n]
 
 The same as read, with SQL's words: in (1, 2), between 1 and 5, order by. group by gives one row for each group.
-count, sum, avg, min and max work on each group, or on every row without group by; having picks groups. No joins yet:
-use read for those.
+count, sum, avg, min and max work on each group, or on every row without group by; having picks groups.
+join gives one row for each match; left join also keeps the rows without one, with null in the joined fields.
 
   select title, points as size from tasks where status = 'open' order by points desc limit 10;
   select distinct status from tasks;
   select status, count(*) as tasks, sum(points) from tasks group by status having count(*) > 1 order by tasks desc;
+  select t.title, p.name from tasks t left join people p on t.owner = p._id;
 
 See also: /help read, /help where`
   },
