@@ -1,5 +1,6 @@
 import { fieldProperties } from '../../introspect/definitions/field'
-import { nameMatch, nameSource, parseFieldItem, splitItems } from './parseCreate'
+import { nameMatch, nameSource } from './nameMatch'
+import { parseFieldItem, splitItems } from './parseCreate'
 import { parseSqlField, withSqlNull } from './parseCreateTable'
 import { unmaskStrings } from './maskStrings'
 import { startsQueryMatch } from './startsQuery'

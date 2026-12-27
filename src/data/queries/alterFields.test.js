@@ -220,14 +220,14 @@ describe('alter', () => {
   })
 
   test.each([
-    ['a rename to a path', 'items', { action: 'rename', name: 'day', to: '../../x' }, '"../../x"'],
-    ['a field name with a slash', 'items', { action: 'add', field: { name: 'a/b', type: 'string', optional: true } }, '"a/b"'],
-    ['a field with no name', 'items', { action: 'add', field: { type: 'string', optional: true } }, 'undefined'],
-    ['a record name that is a path', '../items', { action: 'drop', name: 'day' }, '"../items"']
-  ])('the alter() function refuses %s, before reading or writing anything', async (_, record, change, shown) => {
+    ['a rename to a path', 'items', { action: 'rename', name: 'day', to: '../../x' }, '"../../x"', 'a point separates a record from its field'],
+    ['a field name with a line break', 'items', { action: 'add', field: { name: 'a\nb', type: 'string', optional: true } }, '"a\\nb"', 'it has a line break or another control character'],
+    ['a field with no name', 'items', { action: 'add', field: { type: 'string', optional: true } }, 'undefined', 'it isn\'t text'],
+    ['a record name that is a path', '../items', { action: 'drop', name: 'day' }, '"../items"', 'names use letters, digits, _ and - only']
+  ])('the alter() function refuses %s, before reading or writing anything', async (_, record, change, shown, why) => {
     await fill()
     const before = snapshot()
-    await expect(alter(record, change)).rejects.toThrow(`Invalid name ${shown} in alter: names use letters, digits, _ and - only`)
+    await expect(alter(record, change)).rejects.toThrow(`Invalid name ${shown} in alter: ${why}`)
     expect(snapshot()).toEqual(before)
   })
 

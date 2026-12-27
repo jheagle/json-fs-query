@@ -1,7 +1,9 @@
 import { fieldProperties } from '../../introspect/definitions/field'
 import { keyProperties } from '../../introspect/definitions/key'
 import { unmaskStrings } from './maskStrings'
-import { CreateForm, CreateItems, nameSource, parseCreate, ParsedCreateQuery, parseFieldItem, parseKey } from './parseCreate'
+import { MaskedNames } from './maskNames'
+import { nameSource } from './nameMatch'
+import { CreateForm, CreateItems, parseCreate, ParsedCreateQuery, parseFieldItem, parseKey } from './parseCreate'
 
 /** SQL's form of create: `create table <name>`. Not the native create of a record named table (`create table (...)`). */
 export const createTableMatch: RegExp = /^\s*create\s+table\s+[a-z0-9_-]/i
@@ -176,7 +178,7 @@ const parseSqlKey = (written: string): keyProperties | null => {
   return key
 }
 
-const readItems = (items: string[]): CreateItems => {
+const readItems = (items: string[], restore: MaskedNames['restore']): CreateItems => {
   const fields: SqlField[] = []
   const keys: keyProperties[] = []
   for (const item of items) {
@@ -191,7 +193,7 @@ const readItems = (items: string[]): CreateItems => {
   }
   const primary = keys.filter(({ type }) => type === 'primary').flatMap(key => key.fields)
   return {
-    definition: fields.map(({ field, plain }) => plain && !primary.includes(field.name) ? withSqlNull(field) : field),
+    definition: fields.map(({ field, plain }) => plain && !restore(primary).includes(restore(field.name)) ? withSqlNull(field) : field),
     keys
   }
 }
@@ -209,5 +211,6 @@ const sqlForm: CreateForm = {
  * Parse SQL's create: `create table [if not exists] <name> (<field>, ..., <key>, ...)`, strings and arrays already
  * masked. It runs as a create.
  * @param query
+ * @param restore - Puts back the names in backticks (see maskNames).
  */
-export const parseCreateTable = (query: string): ParsedCreateQuery => parseCreate(query, sqlForm)
+export const parseCreateTable = (query: string, restore?: MaskedNames['restore']): ParsedCreateQuery => parseCreate(query, restore, sqlForm)

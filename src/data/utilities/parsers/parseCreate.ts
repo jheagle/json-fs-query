@@ -4,6 +4,9 @@ import { fieldTypes } from '../../introspect/policies/typeCheck'
 import { arraySource, fromPlaceholder, placeholderSource, unmaskStrings } from './maskStrings'
 import { exactTypes } from '../compareAs'
 import { numberSource, parseNumber } from './parseLiteralValue'
+import { nameMatch, nameSource } from './nameMatch'
+import { MaskedNames } from './maskNames'
+import { fileNamePart } from '../fieldNames'
 import { startsQueryMatch } from './startsQuery'
 
 export type ParsedCreate = {
@@ -20,8 +23,6 @@ export type ParsedCreateQuery = {
 export const createMatch: RegExp = /^\s*create(?![a-z0-9_-])/i
 
 const nativeHead: RegExp = /^\s*create\s+(if\s+not\s+exists\s+)?([a-z0-9_-]+)\s*\(/i
-export const nameSource = '[a-z0-9_-]+'
-export const nameMatch: RegExp = new RegExp(`^${nameSource}$`, 'i')
 const numberMatch: RegExp = new RegExp(`^${numberSource}$`, 'i')
 export const fieldMatch: RegExp = new RegExp(`^(${nameSource})\\s+(${nameSource})((?:\\s[\\s\\S]*)?)$`, 'i')
 // `<name> enum('a', 'b') ...`: the values are masked strings by now (maskStrings)
@@ -44,7 +45,7 @@ const lookupPrefix = { primary: 'pk', unique: 'unique', index: 'index', foreign:
  * @param type
  * @param fields
  */
-export const keyLookup = (type: string, fields: string[]): string => `${lookupPrefix[type]}_${fields.join('_')}.json`
+export const keyLookup = (type: string, fields: string[]): string => `${lookupPrefix[type]}_${fields.map(fileNamePart).join('_')}.json`
 
 /**
  * Show a piece of the (masked) query the way it was written, for an error message.
@@ -330,7 +331,7 @@ export type CreateItems = {
 export type CreateForm = {
   head: RegExp
   expected: string
-  readItems: (items: string[]) => CreateItems
+  readItems: (items: string[], restore: MaskedNames['restore']) => CreateItems
   after?: (rest: string) => void
 }
 
@@ -363,9 +364,10 @@ const nativeForm: CreateForm = {
  * `create [if not exists] <name> (<field>, ..., <key>, ...)`. See the README's "Creating a record". Only checks
  * what the text alone can tell; the referenced records of foreign keys are checked when it runs.
  * @param query
+ * @param restore - Puts back the names in backticks (see maskNames), before the fields and keys are compared.
  * @param form - Another way to write it (see parseCreateTable).
  */
-export const parseCreate = (query: string, form: CreateForm = nativeForm): ParsedCreateQuery => {
+export const parseCreate = (query: string, restore: MaskedNames['restore'] = parsed => parsed, form: CreateForm = nativeForm): ParsedCreateQuery => {
   const head = query.match(form.head)
   if (!head) {
     throw new Error(form.expected)
@@ -393,7 +395,7 @@ export const parseCreate = (query: string, form: CreateForm = nativeForm): Parse
   if (items.includes('')) {
     throw new Error('Empty item in the field list (an extra comma?)')
   }
-  const { definition, keys } = form.readItems(items)
+  const { definition, keys } = restore(form.readItems(items, restore))
   const twice = definition.find((field, index) => definition.findIndex(({ name }) => name === field.name) !== index)
   if (twice) {
     throw new Error(`Field "${twice.name}" is given twice`)

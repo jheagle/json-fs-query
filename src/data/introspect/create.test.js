@@ -149,7 +149,7 @@ describe('create() refuses names the query language would', () => {
     ['a record name with a path in it', ['../outside', []]],
     ['a record name with a slash', ['a/b', []]],
     ['a field name with a path in it', ['things', [{ name: '../x', type: 'string' }]]],
-    ['a field name with a space', ['things', [{ name: 'first name', type: 'string' }]]],
+    ['a field name that starts with a space', ['things', [{ name: ' name', type: 'string' }]]],
     ['a missing field name', ['things', [{ type: 'string' }]]]
   ])('%s', async (_, [recordName, definition]) => {
     await expect(create(recordName, definition, [])).rejects.toThrow(/Invalid name .* in create\(\)/)

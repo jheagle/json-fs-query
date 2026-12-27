@@ -60,7 +60,7 @@ export const tools = (allowWrites: boolean): Array<Record<string, unknown>> => [
   {
     name: 'query',
     description: 'Run json-fs-query queries (several separated by ;), e.g. "read workouts where date >= \'2025-01-01\' sort date desc limit 10" ' +
-      'or "read workouts merge workouts.exercise_id with exercises._id where exercises.name = \'Squat\'". Plain SQL works too: select (with join and left join, aliases, count, sum, avg, min, max, group by and having), and on one record insert into (with the fields named), update and delete from, and create, alter and drop table, with one change in each; everything else has its own syntax: see query_help. ' +
+      'or "read workouts merge workouts.exercise_id with exercises._id where exercises.name = \'Squat\'". Plain SQL works too: select (with join and left join, aliases, count, sum, avg, min, max, group by and having), and on one record insert into (with the fields named), update and delete from, and create, alter and drop table, with one change in each; field names with spaces, or that are words of the language, go in backticks; everything else has its own syntax: see query_help. ' +
       (allowWrites
         ? 'Writes (insert, update, delete, create, alter, drop) are allowed on this server.'
         : 'This server is read-only: only read, show, describe and infer schema run.') +

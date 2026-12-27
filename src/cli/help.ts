@@ -83,6 +83,7 @@ Comparators: = != (or <>) > >= < <= in [...] between [low, high] like
 Null and missing: is null, is not null, exists, does not exist (= null is an error: use is null)
 not binds tightest, then and, then or (as in SQL); brackets group.
 Strings use 'single' or "double" quotes; arrays are [1, 2].
+A field named with spaces, or like a word of the language, goes in backticks: \`first name\`, \`order\`.
 
   read workouts where date = '2024-06-02' and (exercise_id = 1 or exercise_id = 3);
   read exercises where not (name like 'bench%' or name like 'squat%');

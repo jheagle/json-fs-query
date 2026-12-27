@@ -4,7 +4,7 @@ import { keyDefinition } from './definitions/key'
 import { assertValidDefinition } from './create'
 import { ParsedAlter } from '../utilities/parsers/parseAlter'
 import { keyLookup } from '../utilities/parsers/parseCreate'
-import { assertValidName } from '../utilities/assertValidName'
+import { assertValidFieldName, assertValidName } from '../utilities/assertValidName'
 import { retrieveRecord } from '../utilities/retrieveRecord'
 import { retrieveFiles } from '../utilities/retrieveFiles'
 import { retrieveEntry } from '../utilities/retrieveRecords'
@@ -269,8 +269,9 @@ export const alter = async (entity: string, change: ParsedAlter): Promise<fieldD
   }
   // The same names the query language allows: a name becomes a key in every row and part of index file paths, so
   // one like `../x` from a direct call must not get that far
-  const names = [entity, ...('field' in change ? [change.field?.name] : []), ...('name' in change ? [change.name] : []), ...('to' in change ? [change.to] : [])]
-  names.forEach(name => assertValidName(name, 'alter'))
+  assertValidName(entity, 'alter')
+  const names = [...('field' in change ? [change.field?.name] : []), ...('name' in change ? [change.name] : []), ...('to' in change ? [change.to] : [])]
+  names.forEach(name => assertValidFieldName(name, 'alter'))
   const record = await retrieveRecord(entity)
   switch (change.action) {
     case 'add':

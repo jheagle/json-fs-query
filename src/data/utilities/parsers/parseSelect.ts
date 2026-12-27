@@ -10,6 +10,8 @@ import { ClauseSteps, leftoverError, readClauses } from './readClauses'
 import { readTables } from './readTables'
 import { selectClauseOrder, splitAfterHead } from './splitClauses'
 import { sqlConditions } from './sqlConditions'
+import { MaskedNames } from './maskNames'
+import { writtenName } from '../fieldNames'
 import { ConditionNode, conditionsOf } from '../conditionTree'
 
 /** SQL's form of read: `select ... from ...` (where the native form starts with `read`). */
@@ -87,14 +89,15 @@ const readFields = (text: string): ParsedQuery['selectClauses'] => {
 /** The error for a field with no one value in a group, naming the ways out. */
 const noOneValue = (shown: string[], group: string[], entity: string): Error => {
   const several = shown.length > 1
-  const [field] = shown
+  const field = writtenName(shown[0])
+  const list = shown.map(writtenName).join(', ')
   const oneOf = `show one value with min(${field}) or max(${field}), or leave ${several ? 'them' : 'it'} out of select`
   if (!group.length) {
     return new Error(`Can't show ${quoted(shown)} with a count or sum of every row: they can have different values in ${several ? 'them' : 'it'}. ` +
-      `Add group by ${shown.join(', ')} (after from ${entity}, and where), ${oneOf}`)
+      `Add group by ${list} (after from ${entity}, and where), ${oneOf}`)
   }
   return new Error(`Can't show ${quoted(shown)}: rows with the same ${group.join(' and ')} can have different values in ${several ? 'them' : 'it'}. ` +
-    `Add ${shown.join(', ')} to group by, ${oneOf}`)
+    `Add ${list} to group by, ${oneOf}`)
 }
 
 /**
@@ -112,7 +115,7 @@ const assertOneValue = (parsed: ParsedQuery, group: string[], calls: AggregateCa
     if (!group.length) {
       throw new Error('"having" needs group by, or a count or sum: use where to pick rows')
     }
-    const example = `select ${group.join(', ')} from ${entity} group by ${group.join(', ')}`
+    const example = `select ${group.map(writtenName).join(', ')} from ${entity} group by ${group.map(writtenName).join(', ')}`
     throw new Error(`Can't show every field (*) with group by: rows with the same ${group.join(' and ')} can have different values in the others. Select the grouped ones: ${example}`)
   }
   const shown = without(selectClauses.map(({ property }) => property))
@@ -125,7 +128,7 @@ const assertOneValue = (parsed: ParsedQuery, group: string[], calls: AggregateCa
   const ordered = without(sortClauses.map(({ property }) => property))
   if (ordered.length) {
     throw new Error(`Can't order by ${quoted(ordered)}: ${why(ordered)}. ` + (group.length
-      ? `Order by ${group.join(' or ')}, or add ${ordered.join(', ')} to group by`
+      ? `Order by ${group.map(writtenName).join(' or ')}, or add ${ordered.map(writtenName).join(', ')} to group by`
       : 'Leave out order by'))
   }
   const filtered = without(conditionsOf(parsed.aggregate.having).map(({ property }) => property))
@@ -147,10 +150,6 @@ export const finishSelect = (parsed: ParsedQuery, calls: AggregateCall[], distin
   const early = conditionsOf(parsed.where).find(({ property }) => isCall(property))
   if (early) {
     throw new Error(`Can't use ${early.property} in where, which picks rows before they're grouped. Use having: group by ... having ${early.property} > 1`)
-  }
-  const position = [...(parsed.groupBy ?? []), ...parsed.sortClauses.map(({ property }) => property)].find(name => /^\d+$/.test(name))
-  if (position) {
-    throw new Error(`Name the field instead of its place (${position}) in select`)
   }
   const field = (property: string): string => isCall(property) ? property : resolve(property)
   calls.forEach(call => {
@@ -189,31 +188,36 @@ export const finishSelect = (parsed: ParsedQuery, calls: AggregateCall[], distin
     const ordered = selected.length ? parsed.sortClauses.map(({ property }) => property).filter(name => !selected.includes(name)) : []
     if (ordered.length) {
       throw new Error(`Can't order by ${quoted(ordered)} with distinct: rows shown once can have different values in ${ordered.length > 1 ? 'them' : 'it'}. ` +
-        `Add ${ordered.join(', ')} to select`)
+        `Add ${ordered.map(writtenName).join(', ')} to select`)
     }
     parsed.distinct = selected
   }
 }
 
 /** Read a select with its calls already named (see parseSelect). */
-const readSelect = (parsed: ParsedQuery, query: string, calls: AggregateCall[]): ParsedQuery => {
+const readSelect = (parsed: ParsedQuery, query: string, found: AggregateCall[], restore: MaskedNames['restore']): ParsedQuery => {
   const head = query.match(headMatch)
   if (!head) {
     throw new Error('select needs from and the name of a record: select title from tasks')
   }
   const [start, distinct, fields, entity] = head
   const { leading, clauses } = splitAfterHead(query, 'select', start, selectClauseOrder)
-  const tables = readTables(entity, leading)
   parsed.entity = entity
   parsed.selectClauses = readFields(fields)
   readClauses(parsed, clauses, clauseSteps)
+  const position = [...(parsed.groupBy ?? []), ...parsed.sortClauses.map(({ property }) => property)].find(name => /^\d+$/.test(name))
+  if (position) {
+    throw new Error(`Name the field instead of its place (${position}) in select`)
+  }
+  const { tables, calls, ...read } = restore({ ...parsed, tables: readTables(entity, leading), calls: found })
+  Object.assign(parsed, read)
   if (tables.length > 1) {
     // Which record a plain name belongs to depends on their fields, so its names wait until it runs
     parsed.joined = { tables, calls, distinct: Boolean(distinct) }
     return parsed
   }
   // `tasks.title`, or `t.title` with an alias, is title on the rows
-  const own = [entity, tables[0].name]
+  const own = [parsed.entity, tables[0].name]
   finishSelect(parsed, calls, Boolean(distinct), property => {
     const name = own.find(each => property.startsWith(`${each}.`))
     return name ? property.slice(name.length + 1) : property
@@ -227,12 +231,13 @@ const readSelect = (parsed: ParsedQuery, query: string, calls: AggregateCall[]):
  * each group, as SQL does, not the read form's groups with their rows.
  * @param parsed - An empty parsed query, to fill in.
  * @param query - Masked (see maskStrings).
+ * @param restore - Puts back the names in backticks (see maskNames), before the select's names are compared.
  * @throws {Error} For anything SQL has that isn't supported yet, and for a field that has no one value in a group.
  */
-export const parseSelect = (parsed: ParsedQuery, query: string): ParsedQuery => {
+export const parseSelect = (parsed: ParsedQuery, query: string, restore: MaskedNames['restore'] = read => read): ParsedQuery => {
   const { query: named, calls } = readCalls(query)
   try {
-    return readSelect(parsed, named, calls)
+    return readSelect(parsed, named, calls, restore)
   } catch (error) {
     // The errors quote the query, where a call has its stand-in name
     throw new Error(showCalls((error as Error).message, calls))

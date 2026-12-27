@@ -1,5 +1,5 @@
-const entityMatch = /^[a-z0-9_-]+/i
-const propertyMatch = /\.([a-z0-9_-]+)$/i
+const entityMatch = /^[a-z0-9_-]+(?=\.)/i
+const propertyMatch = /\.([^.]+)$/
 
 export const splitEntityProperty = entityProp => {
   const entityFound = entityProp.match(entityMatch)
