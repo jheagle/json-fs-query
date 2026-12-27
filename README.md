@@ -506,7 +506,8 @@ sums).
 
 ### SQL's `select`
 
-A read can also be written as in SQL, with the same result, speed and rules:
+A read can also be written as in SQL, with the same result, speed and rules (`SQL.md` lists where the two
+forms differ, and why):
 
 ```sql
 SELECT title, points AS size FROM tasks
