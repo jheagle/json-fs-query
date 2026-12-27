@@ -38,7 +38,7 @@ const entryReads = async task => {
   const readFile = fsPromises.readFile
   jest.spyOn(fsPromises, 'readFile').mockImplementation((location, ...args) => {
     const inside = String(location).replace(databasePath, '')
-    if (!inside.startsWith('__indexes/') && inside.includes('/')) {
+    if (!inside.startsWith('__indexes/') && inside.includes('/') && !inside.includes('__lock')) {
       const record = inside.split('/')[0]
       reads[record] = (reads[record] || 0) + 1
     }

@@ -80,6 +80,14 @@ export const cacheWrite = (location: string, text: string): void => {
   currentScope()?.files.set(location, Promise.resolve(text))
 }
 
+/** Forget everything read so far in the running call, so it's read from storage again. */
+export const clearReadCache = (): void => {
+  const scope = currentScope()
+  if (scope) {
+    scope.files = new Map()
+  }
+}
+
 /**
  * Forget a removed file, or (with `folder`) everything under a removed folder.
  * @param location - The full location (see storagePath) of the file or folder.

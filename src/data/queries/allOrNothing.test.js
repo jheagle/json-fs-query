@@ -58,7 +58,7 @@ describe('each statement is all or nothing', () => {
     try {
       await withWriteSet(() => insertEntity('items', Array.from({ length: 20 }, (_, row) =>
         ({ _id: `i${row}`, kind_id: 'k1', code: `c${row}`, day: row % 2 ? 'mon' : 'tue' })), {}))
-      const writes = writeFile.mock.calls.map(([location]) => String(location).replace(/\.[0-9a-f-]{36}\.tmp$/, ''))
+      const writes = writeFile.mock.calls.filter(([location]) => !location.endsWith('__lock')).map(([location]) => String(location).replace(/\.[0-9a-f-]{36}\.tmp$/, ''))
       const count = path => writes.filter(location => location === `${databasePath}${path}`).length
       expect(count('items.json')).toBe(1)
       expect(count('__indexes/items/pk__id.json')).toBe(1)
@@ -122,7 +122,7 @@ describe('each statement is all or nothing', () => {
       await query('drop items')
       const steps = [...rm.mock.calls.map(([location], call) => ({ order: rm.mock.invocationCallOrder[call], step: `rm ${location}` })),
         ...rename.mock.calls.map(([, location], call) => ({ order: rename.mock.invocationCallOrder[call], step: `write ${location}` }))]
-        .sort((a, b) => a.order - b.order).map(({ step }) => step.replace(databasePath, ''))
+        .sort((a, b) => a.order - b.order).map(({ step }) => step.replace(databasePath, '')).filter(step => !step.includes('__lock'))
       expect(steps).toEqual(['write __RECORDS.json', 'rm items.json', 'rm items', 'rm __indexes/items'])
     } finally {
       rm.mockRestore()

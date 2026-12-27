@@ -1,6 +1,6 @@
 import * as jsEnv from 'browser-or-node'
 import { lockPath, resolveDatabasePath, trackDatabaseCall } from './config'
-import { withReadCache } from '../storage'
+import { withCallLock, withReadCache } from '../storage'
 
 const queues: Map<string, Promise<void>> = new Map()
 
@@ -24,6 +24,8 @@ export const browserCallsRunning = (): number => browserCalls
  *
  * Each task also runs with a read cache (see withReadCache): the files it reads are read once for the whole call.
  *
+ * The queue is for this program. Against other programs, a call that writes also takes a lock file (see withFileLock).
+ *
  * The queue is per folder (`database/` and `./database` share one). Every step of a task reads databasePath when it
  * runs, so configure() refuses to change it while tasks are queued or running (see trackDatabaseCall).
  * @param task
@@ -46,7 +48,7 @@ export const withDatabaseLock = async <T>(task: () => Promise<T>): Promise<T> =>
   queues.set(database, queued)
   await previous
   try {
-    return await withReadCache(task)
+    return await withReadCache(() => withCallLock(task))
   } finally {
     ended()
     release()

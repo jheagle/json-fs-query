@@ -13,6 +13,8 @@ export type RuntimeSettings = {
   fetchOptions?: RequestInit
   // The IANA timezone `default today` uses; the machine's when not set (see today)
   timezone?: string
+  // How long a call that writes waits for another program that is writing, in milliseconds (see takeFileLock)
+  lockTimeout?: number
 }
 
 const defaults: RuntimeSettings = {
@@ -116,6 +118,9 @@ export const trackDatabaseCall = (): (() => void) => {
  *
  * timezone (default: the machine's) is the IANA timezone, such as 'America/Toronto' or 'UTC', that decides which date
  * `default today` is. A timestamp is a moment in UTC, so it doesn't depend on this.
+ *
+ * lockTimeout (default 20000) is how many milliseconds a call that writes waits for another program that's writing to the
+ * same database, before it fails.
  *
  * Changing databasePath while calls are still running or queued throws (see trackDatabaseCall): await them first.
  * @param newSettings

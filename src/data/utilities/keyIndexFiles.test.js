@@ -38,7 +38,7 @@ const entryReads = async text => {
   jest.restoreAllMocks()
   jest.spyOn(fsPromises, 'readFile').mockImplementation((location, ...args) => {
     const inside = String(location).replace(databasePath, '')
-    if (!inside.startsWith('__indexes/') && inside.includes('/')) {
+    if (!inside.startsWith('__indexes/') && inside.includes('/') && !inside.includes('__lock')) {
       reads++
     }
     return readFile(location, ...args)
