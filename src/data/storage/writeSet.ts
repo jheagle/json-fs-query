@@ -2,6 +2,7 @@ import * as jsEnv from 'browser-or-node'
 import { storagePath } from './storagePath'
 import { nodeFiles } from './nodeFiles'
 import { cacheRemove, cacheWrite } from './readCache'
+import { withFileLock } from './callLock'
 
 /**
  * The changes one statement has made so far, not yet in storage: files by location (their new text, or null once
@@ -133,23 +134,33 @@ const commit = async (writeSet: WriteSet, database: string): Promise<void> => {
  *
  * A task inside another (a query inside a transaction) joins the outer write set. Node only: in a
  * browser nothing can be written, so the task just runs.
+ *
+ * A task that writes holds the lock across programs from before its first read (see withFileLock): what it writes depends
+ * on what it read.
  * @param task
+ * @param writes - Whether it may write. One that only reads takes no lock, so it works in a folder nobody can write to.
  */
-export const withWriteSet = async <T>(task: () => Promise<T>): Promise<T> => {
+export const withWriteSet = async <T>(task: () => Promise<T>, writes: boolean = true): Promise<T> => {
   const database = storagePath()
   if (!jsEnv.isNode || writeSets.has(database)) {
     return task()
   }
-  const writeSet: WriteSet = { files: new Map(), madeFolders: new Set(), removedFolders: new Set() }
-  writeSets.set(database, writeSet)
-  let result: T
-  try {
-    result = await task()
-  } finally {
-    writeSets.delete(database)
+  const run = async (assertHeld?: () => Promise<void>): Promise<T> => {
+    const writeSet: WriteSet = { files: new Map(), madeFolders: new Set(), removedFolders: new Set() }
+    writeSets.set(database, writeSet)
+    let result: T
+    try {
+      result = await task()
+    } finally {
+      writeSets.delete(database)
+    }
+    if (writeSet.files.size || writeSet.madeFolders.size || writeSet.removedFolders.size) {
+      await assertHeld?.()
+      await commit(writeSet, database)
+    }
+    return result
   }
-  await commit(writeSet, database)
-  return result
+  return writes ? withFileLock(database, run) : run()
 }
 
 /**

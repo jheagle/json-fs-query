@@ -65,7 +65,7 @@ describe('multi-row insert', () => {
     const writeFile = jest.spyOn(require('fs/promises'), 'writeFile')
     try {
       await query(multiRow(staffRows()))
-      const written = writeFile.mock.calls.map(([location]) => String(location).replace(/\.[0-9a-f-]{36}\.tmp$/, '').replace(databasePath, ''))
+      const written = writeFile.mock.calls.filter(([location]) => !location.endsWith('__lock')).map(([location]) => String(location).replace(/\.[0-9a-f-]{36}\.tmp$/, '').replace(databasePath, ''))
       expect(written.filter(name => !name.startsWith('staff/'))).toEqual([
         'staff.json',
         '__indexes/staff/pk__id.json',

@@ -24,13 +24,13 @@ Use SQLite, or a real database server, instead when:
 
 - **Visitors write data.** Writes need file system access, so a browser can only read. Something has to run a server
   to accept writes.
-- **Several programs write at once.** Calls are queued within one Node process; two processes writing one folder
-  aren't protected from each other.
+- **Many programs write at once, all the time.** They're safe from each other (see
+  [Several programs](#several-programs)), but only one writes at a time, and the others wait.
 - **The data is big.** Each row is a file, and a read loads the rows it needs into memory. The benchmarks go up to
   10,000 rows; once the files stop being something you'd read in a diff, SQLite will be faster and smaller.
-- **You need what isn't here yet**: aggregates (`count`, `sum`), outer joins,
-  a decimal field type, multi-field foreign keys, and `cascade` / `set null` on delete (a referenced row can't
-  be deleted while rows point at it, or checks can be turned off with `configure()`). These are planned, not built.
+- **You need what isn't here yet**: a `SELECT` inside another, right and full joins, calculations in a query,
+  multi-field foreign keys, and `cascade` / `set null` on delete (a referenced row can't be deleted while rows point at it,
+  or checks can be turned off with `configure()`).
 
 ## How fast
 
@@ -947,7 +947,8 @@ configure({
   databasesPath: undefined,    // a folder holding several databases (see Several databases)
   database: undefined,         // the one of them in use
   fetchOptions: undefined,     // passed to every fetch() in a browser, such as { cache: 'no-cache' }
-  timezone: undefined          // whose date `default today` is, such as 'America/Toronto' (default: the machine's)
+  timezone: undefined,         // whose date `default today` is, such as 'America/Toronto' (default: the machine's)
+  lockTimeout: 20000           // how long a write waits for another program that's writing, in milliseconds (default 20000)
 })
 ```
 
@@ -1103,8 +1104,8 @@ doesn't exist (then nothing runs). The same goes for `-q`, so a script can check
 jfsq -d site/database < seed.txt || echo "seeding failed"
 ```
 
-The command line is a separate process: a server and `jfsq` writing to the same folder at the same time aren't
-protected from each other (see [Several calls at once](#several-calls-at-once)).
+The command line can write to a database while a server does: they take turns (see
+[Several programs](#several-programs)).
 
 ### Serving a database to an assistant: `jfsq mcp`
 
@@ -1134,12 +1135,25 @@ stdio, so it runs on the machine that has the database, with that user's file ac
 Calls to `query()`, `create()`, `drop()`, `describe()`, `formatDatabase()`, `packDatabase()` and `checkPacked()` on
 one database (one `databasePath`) run one at a time, in the order they were made, so concurrent requests (for
 example in a web server) can't overwrite each other's changes. All the queries in one `query()` string run together,
-with no other call in between. This covers one Node process: two processes writing to the same folder (say a server
-and a CLI) are not protected from each other.
+with no other call in between.
 
 `configure()` can't point `databasePath` at another folder while calls are still running or queued (it throws:
 await them first), since each call reads the setting again at every step. The same folder written another way
 (`database/`, `./database`, its absolute path) counts as one database.
+
+### Several programs
+
+Programs that write to the same database (say a server and `jfsq`) take turns too. A call that writes takes a lock, a file
+called `__lock` in the database's folder, from its first write until it ends. Others that want to write wait for it, 20
+seconds at most (`lockTimeout`), and then fail with an error that says which program has it.
+
+- **A program that stops while it has the lock** doesn't block the others: they notice and take over. On the same machine
+  that's at once; for a program on another machine or in another container it takes about 15 seconds.
+- **A call that only reads takes no lock**, so it never waits and works in a folder it can't write to. In the moment
+  another program is saving, it can see some of the change and not yet the rest.
+- **All of them need this version or a later one:** an older one doesn't know about the lock.
+- `__lock` is only there while something writes. If a program was stopped, it stays until the next write; it's safe to
+  leave, and best kept out of git.
 
 ## In the browser
 

@@ -1,5 +1,6 @@
 import { storagePath } from './storagePath'
 import { nodeFiles } from './nodeFiles'
+import { isLockFile } from './fileLock'
 import { pendingListing } from './writeSet'
 
 /**
@@ -22,7 +23,7 @@ const walk = async (base: string): Promise<string[]> => {
   for (const entry of entries) {
     if (entry.isDirectory()) {
       paths.push(...await walk(`${base}${entry.name}/`))
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() && !(base === '' && isLockFile(entry.name))) {
       paths.push(`${base}${entry.name}`)
     }
   }
@@ -32,7 +33,7 @@ const walk = async (base: string): Promise<string[]> => {
 /**
  * Every file in a folder of the database and the folders inside it, as paths inside the database (such as
  * `users/1.json`), sorted. During a statement it counts what the statement has written or deleted (see withWriteSet).
- * A folder that doesn't exist has no files. Node only.
+ * A folder that doesn't exist has no files. The lock (see takeFileLock) isn't one of the database's files. Node only.
  * @param path - A path inside the database, such as `users`. Empty for the whole database.
  */
 export const listFiles = async (path: string = ''): Promise<string[]> => {

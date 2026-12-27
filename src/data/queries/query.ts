@@ -4,6 +4,11 @@ import { runQuery } from '../utilities/runQuery'
 import { withDatabaseLock } from '../utilities/databaseLock'
 import { withWriteSet } from '../storage'
 
+// The commands that only read, or that take the lock across programs themselves (databases, see databaseStatements)
+const withoutLock: string[] = ['read', 'describe', 'show', 'infer schema', 'use', 'show databases', 'create database', 'drop database']
+
+const writes = ({ command }: { command: string }): boolean => !withoutLock.includes(command)
+
 /** Thrown inside a transaction's write set to drop its changes, and caught just outside it. */
 class Rollback extends Error {}
 
@@ -22,7 +27,7 @@ export const query = async (queryString = '') => {
     const run = async (parsed) => {
       // Each query's changes reach storage together, or not at all if it fails. Inside a transaction they join its
       // write set instead (see withWriteSet)
-      const dataSet = await withWriteSet(() => runQuery(parsed))
+      const dataSet = await withWriteSet(() => runQuery(parsed), writes(parsed))
       queryResults.push(dataSet[parsed.entity])
     }
     for (const { ending, queries } of steps) {
@@ -39,7 +44,7 @@ export const query = async (queryString = '') => {
           if (ending === 'rollback') {
             throw new Rollback()
           }
-        })
+        }, queries.some(writes))
       } catch (error) {
         if (!(error instanceof Rollback)) {
           throw error

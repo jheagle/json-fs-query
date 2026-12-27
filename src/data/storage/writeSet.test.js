@@ -67,7 +67,7 @@ describe('withWriteSet', () => {
           await writeJson('users.json', { count })
         }
       })
-      expect(writeFile).toHaveBeenCalledTimes(1)
+      expect(writeFile.mock.calls.filter(([location]) => !location.endsWith('__lock'))).toHaveLength(1)
     } finally {
       writeFile.mockRestore()
     }

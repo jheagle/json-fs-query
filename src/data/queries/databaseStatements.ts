@@ -7,6 +7,8 @@ import {
   makeDatabaseFolder,
   readDatabaseList,
   removeDatabaseFolder,
+  databasesLocation,
+  withFileLock,
   writeDatabaseList
 } from '../storage'
 
@@ -28,21 +30,23 @@ const databaseExists = async (name: string): Promise<boolean> =>
  */
 export const createDatabase = async (name: string, ifNotExists: boolean = false): Promise<string | null> => {
   requireNode('"create database"')
-  const listed = await readDatabaseList()
-  if (listed.includes(name) || databaseFolderExists(name)) {
-    if (!ifNotExists) {
-      throw new Error(listed.includes(name)
-        ? `Database "${name}" already exists`
-        : `Database "${name}" already exists as a folder that isn't listed: create database if not exists ${name} lists it`)
+  return withFileLock(databasesLocation(), async () => {
+    const listed = await readDatabaseList()
+    if (listed.includes(name) || databaseFolderExists(name)) {
+      if (!ifNotExists) {
+        throw new Error(listed.includes(name)
+          ? `Database "${name}" already exists`
+          : `Database "${name}" already exists as a folder that isn't listed: create database if not exists ${name} lists it`)
+      }
+      if (!listed.includes(name)) {
+        await writeDatabaseList([...listed, name])
+      }
+      return null
     }
-    if (!listed.includes(name)) {
-      await writeDatabaseList([...listed, name])
-    }
-    return null
-  }
-  await writeDatabaseList([...listed, name])
-  await makeDatabaseFolder(name)
-  return name
+    await writeDatabaseList([...listed, name])
+    await makeDatabaseFolder(name)
+    return name
+  })
 }
 
 /**
@@ -63,10 +67,12 @@ export const dropDatabase = async (name: string, ifExists: boolean = false): Pro
   if (getSetting('database', undefined) === name) {
     throw new Error(`Can't drop the database in use ("${name}"): use another one first`)
   }
-  // Unlisted first: a stop part way leaves a folder no list names, never a listed database with no folder
-  await writeDatabaseList((await readDatabaseList()).filter(listed => listed !== name))
-  await removeDatabaseFolder(name)
-  return name
+  return withFileLock(databasesLocation(), async () => {
+    // Unlisted first: a stop part way leaves a folder no list names, never a listed database with no folder
+    await writeDatabaseList((await readDatabaseList()).filter(listed => listed !== name))
+    await removeDatabaseFolder(name)
+    return name
+  })
 }
 
 /**
