@@ -42,12 +42,17 @@ export const assertKnownFields = async (parsed, recordData: { [entity: string]: 
   // A merged record's fields are on each row as `<record>.<field>`, so select can name them; a joined one's rows are a
   // list, with no one value to pick
   const merged = new Set((parsed.mergeJoins || []).map(merge => splitEntityProperty(merge.propertyB).entity))
+  // A count or sum has a name of its own, and is checked by the field it's on
+  const calls = parsed.aggregate?.calls || []
+  const isCall = ({ property }): boolean => calls.some(({ name }) => name === property)
   const named: Array<{ property: string, clause: string, own?: boolean }> = [
     ...conditionsOf(parsed.where).map(condition => ({ property: condition.property, clause: 'where' })),
-    ...(parsed.sortClauses || []).map(sort => ({ property: sort.property, clause: 'sort' })),
+    ...(parsed.sortClauses || []).filter(sort => !isCall(sort)).map(sort => ({ property: sort.property, clause: 'sort' })),
     ...(parsed.groupBy || []).map(property => ({ property, clause: 'group by' })),
+    ...(parsed.aggregate?.group || []).map(property => ({ property, clause: 'group by' })),
+    ...calls.filter(({ property }) => property).map(({ property }) => ({ property, clause: 'select' })),
     ...(parsed.selectClauses || [])
-      .filter(select => select.property !== parsed.joinEntity)
+      .filter(select => select.property !== parsed.joinEntity && !isCall(select))
       .map(select => ({ property: select.property, clause: 'select' })),
     ...(parsed.insertValues || []).flatMap(row => Object.keys(row || {}).map(property => ({ property, clause: 'insert', own: true }))),
     ...Object.keys(parsed.updateValues || {}).map(property => ({ property, clause: 'set', own: true })),

@@ -12,7 +12,7 @@ export const clauseOrder: { [command: string]: string[] } = {
 }
 
 /** The same for SQL's own form of read (see parseSelect). */
-export const selectClauseOrder: string[] = ['where', 'group by', 'order by', 'limit', 'offset']
+export const selectClauseOrder: string[] = ['where', 'group by', 'having', 'order by', 'limit', 'offset']
 
 const clauseWords: string[] = [...new Set([...Object.values(clauseOrder), selectClauseOrder].flat())]
 

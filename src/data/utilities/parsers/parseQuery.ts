@@ -6,6 +6,7 @@ import { findJoinEntity, ParsedJoinEntity } from './findJoinEntity'
 import { findSelects, ParsedSelect } from './findSelects'
 import { findConditions } from './findConditions'
 import { allOf, ConditionNode } from '../conditionTree'
+import { Aggregate } from '../../queries/aggregate'
 import { findJoinClauses, ParsedJoinClause } from './findJoinClauses'
 import { findMergeJoins, ParsedMergeJoin } from './findMergeJoins'
 import { findSortClauses, ParsedSortClause } from './findSortClauses'
@@ -62,6 +63,8 @@ export type ParsedQuery = {
   offset: ParsedOffset | undefined
   // Keep one row for each different set of values in these fields (an empty list: in the whole row), see distinctRows
   distinct?: string[]
+  // A select's group by and its calls (count, sum...), see aggregateRows
+  aggregate?: Aggregate
   create: ParsedCreate | undefined
   alter?: ParsedAlter
   ifNotExists?: boolean

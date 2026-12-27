@@ -64,11 +64,12 @@ const join = (kind: 'and' | 'or', nodes: ConditionNode[]): ConditionNode => {
  * Read one where expression from the start of a where clause body (masked, see maskStrings). Precedence, loosest
  * first: `or`, `and`, `not`; brackets group.
  * @param text
+ * @param clause - The clause it's in, for the errors.
  * @returns The expression's tree and where it ends (at the first text that can't carry it on, or the end).
  * @throws {Error} For an unbalanced bracket, empty brackets, an operator with no condition after it, or two conditions
  * with no and/or between them.
  */
-const readExpression = (text: string): { node: ConditionNode, end: number } => {
+const readExpression = (text: string, clause: string): { node: ConditionNode, end: number } => {
   let at = 0
   const rest = (): string => text.slice(at)
   const skipSpace = (): void => {
@@ -103,12 +104,12 @@ const readExpression = (text: string): { node: ConditionNode, end: number } => {
     if (take(/^\(/)) {
       skipSpace()
       if (rest().startsWith(')')) {
-        throw new Error('Empty brackets in a where clause')
+        throw new Error(`Empty brackets in a ${clause} clause`)
       }
       const node = expression('(')
       // The query scanner already refuses unbalanced brackets (scanQuery); this guards a direct call
       if (!take(/^\)/)) {
-        throw new Error(`Missing ) ${rest().trim() ? `before: ${shown()}` : 'at the end of the where clause'}`)
+        throw new Error(`Missing ) ${rest().trim() ? `before: ${shown()}` : `at the end of the ${clause} clause`}`)
       }
       return node
     }
@@ -139,10 +140,10 @@ const readExpression = (text: string): { node: ConditionNode, end: number } => {
     return join('or', nodes)
   }
 
-  const node = expression('where')
+  const node = expression(clause)
   skipSpace()
   if (rest().startsWith(')')) {
-    throw new Error(`Unexpected ) in a where clause: ${shown()}`)
+    throw new Error(`Unexpected ) in a ${clause} clause: ${shown()}`)
   }
   if (conditionMatch.test(rest())) {
     throw new Error(`Missing and/or before: ${shown()}`)
@@ -157,11 +158,12 @@ const readExpression = (text: string): { node: ConditionNode, end: number } => {
  * match, as null equals nothing (see where).
  * @param parsed
  * @param body
+ * @param clause - The clause the body is from, for the errors.
  * @returns The rest of the body, after the expression.
  * @throws {Error} For the errors readExpression and readCondition describe.
  */
-export const findConditions = (parsed: ParsedQuery, body: string): string => {
-  const { node, end } = readExpression(body)
+export const findConditions = (parsed: ParsedQuery, body: string, clause: string = 'where'): string => {
+  const { node, end } = readExpression(body, clause)
   parsed['where'] = node
   return body.slice(end).trim()
 }

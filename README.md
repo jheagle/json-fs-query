@@ -475,7 +475,8 @@ read workouts select _id, reps group by date sort date desc
   when their items are the same, in order; objects when their keys and values are, in any key order. A group of rows
   missing the field has `missing: true` and no `value` (see Null and missing fields).
 
-There are no aggregates (`count`, `sum`, ...) yet, so a group always lists its rows.
+To count or add up the rows instead, use SQL's form: `SELECT date, COUNT(*) FROM workouts GROUP BY date` (see Counts and
+sums).
 
 ### SQL's `select`
 
@@ -503,11 +504,34 @@ isn't grouped has no one value to show, so selecting or ordering by it is an err
 
 ```
 SELECT status, title FROM tasks GROUP BY status
-Can't show "title": rows with the same status can have different values in it. Add title to group by, or leave it out of select
+Can't show "title": rows with the same status can have different values in it. Add title to group by, show one value with min(title) or max(title), or leave it out of select
 ```
 
-Not in a `SELECT` yet: joins (use `read a.b on ...` or `merge`), `COUNT` and the other functions, `HAVING`, table aliases, a
-`SELECT` inside another, and backticks around names.
+#### Counts and sums
+
+`COUNT`, `SUM`, `AVG`, `MIN` and `MAX` give one value for each group, or for every row together without `GROUP BY`.
+`WHERE` picks rows before they're grouped, and `HAVING` picks groups:
+
+```sql
+SELECT status, COUNT(*) AS tasks, SUM(points) AS points FROM tasks
+  WHERE title LIKE '%paint%'
+  GROUP BY status
+  HAVING COUNT(*) > 1
+  ORDER BY tasks DESC
+```
+
+- Without `AS`, a value is named as you wrote it: `row['COUNT(*)']`.
+- `COUNT(*)` counts rows. `COUNT(points)` counts the ones where points has a value, and `COUNT(DISTINCT points)` the
+  different values.
+- Null and missing values are left out. When nothing is left, `COUNT` is 0 and the others are `null`.
+- `HAVING` and `ORDER BY` take a function, its alias or a grouped field. `LIMIT` counts groups.
+- A `decimal` or `bigint` adds up exactly and comes back as text, as those fields do. An average of one has four more
+  decimals, as in MySQL. An `int` or `number` gives a number.
+- `SUM` of a boolean counts the true ones. `MIN` and `MAX` also work on text, dates and enums (in the enum's listed order,
+  as it sorts).
+
+Not in a `SELECT` yet: joins (use `read a.b on ...` or `merge`), other functions, table aliases, a `SELECT` inside another,
+and backticks around names.
 
 ### SQL's `insert`, `update` and `delete`
 
