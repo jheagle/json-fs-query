@@ -22,6 +22,8 @@ import { databaseStatementMatch, parseDatabaseStatement } from './parseDatabaseS
 import { parseTransactionStatement, transactionStatementMatch } from './parseTransactionStatement'
 import { insertIntoMatch, parseInsertInto } from './parseInsertInto'
 import { parseSelect, selectMatch } from './parseSelect'
+import { SelectTable } from './readTables'
+import { AggregateCall } from './readCalls'
 import { ClauseSteps, leftoverError, readClauses } from './readClauses'
 import { splitClauses } from './splitClauses'
 import { sqlConditions } from './sqlConditions'
@@ -65,6 +67,8 @@ export type ParsedQuery = {
   distinct?: string[]
   // A select's group by and its calls (count, sum...), see aggregateRows
   aggregate?: Aggregate
+  // A select with joins: its records and calls. Its names are looked up when it runs (see selectJoin)
+  joined?: { tables: SelectTable[], calls: AggregateCall[], distinct: boolean }
   create: ParsedCreate | undefined
   alter?: ParsedAlter
   ifNotExists?: boolean

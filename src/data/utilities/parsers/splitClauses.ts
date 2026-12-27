@@ -104,6 +104,10 @@ export const splitAfterHead = (query: string, command: string, head: string, all
     if (depth > 0 || keyword === 'by' || !clauseWords.includes(keyword) || isName) {
       continue
     }
+    // Part of a select's join, before its clauses (see readTables)
+    if (keyword === 'on' && command === 'select' && !found.length) {
+      continue
+    }
     const current = found[found.length - 1]?.keyword
     if (current === keyword && continues[keyword]?.(previous)) {
       continue

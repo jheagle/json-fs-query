@@ -101,12 +101,11 @@ describe('distinct and group by', () => {
 describe('what is not SQL we know says so', () => {
   test.each([
     ['SELECT UPPER(title) FROM tasks', "upper(...) isn't supported: select fields, count, sum, avg, min, max, or *"],
-    ['SELECT * FROM tasks JOIN people ON tasks.owner = people._id', '"join" isn\'t supported in a select yet: use read tasks.<record> on ...'],
     ['SELECT * FROM tasks WHERE _id IN (SELECT task_id FROM notes)', "A select inside another one isn't supported"],
     ['SELECT * FROM tasks WHERE _id IN ()', '"in" needs a list of values'],
     ['SELECT * FROM tasks WHERE _id IN (1 2)', '"in" needs a list of values'],
     ['SELECT * FROM tasks WHERE _id BETWEEN 1', '"between" needs two values'],
-    ['SELECT * FROM tasks AS t', 'Unexpected "AS t" after "SELECT * FROM tasks"'],
+    ['SELECT * FROM tasks AS t u', 'Unexpected "AS t u" after "from tasks"'],
     ['SELECT title', 'select needs from and the name of a record'],
     ['SELECT FROM tasks', 'select needs the fields to show, or *'],
     ['SELECT title status FROM tasks', 'Unexpected "status" after "select title"'],
@@ -119,10 +118,6 @@ describe('what is not SQL we know says so', () => {
     ['read tasks SELECT title FROM tasks', 'Unexpected "FROM tasks" after "select title"']
   ])('%s', async (sql, message) => {
     await expect(query(sql)).rejects.toThrow(message)
-  })
-
-  test.each(['LEFT OUTER JOIN people p ON a = b', 't INNER JOIN people'])('SELECT * FROM tasks %s', async rest => {
-    await expect(query(`SELECT * FROM tasks ${rest}`)).rejects.toThrow('"join" isn\'t supported in a select yet')
   })
 
   test('a field may be named like an SQL word', async () => {

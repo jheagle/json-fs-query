@@ -7,6 +7,7 @@ import { findSortClauses } from './findSortClauses'
 import { ParsedQuery } from './parseQuery'
 import { AggregateCall, aggregateNames, readCalls, showCalls } from './readCalls'
 import { ClauseSteps, leftoverError, readClauses } from './readClauses'
+import { readTables } from './readTables'
 import { selectClauseOrder, splitAfterHead } from './splitClauses'
 import { sqlConditions } from './sqlConditions'
 import { ConditionNode, conditionsOf } from '../conditionTree'
@@ -15,9 +16,6 @@ import { ConditionNode, conditionsOf } from '../conditionTree'
 export const selectMatch: RegExp = /^\s*select(?![a-z0-9_.-])/i
 
 const headMatch: RegExp = /^\s*select(?![a-z0-9_.-])\s*(distinct(?![a-z0-9_.-]))?\s*([^]*?)\s*(?<![a-z0-9_.-])from\s+([a-z0-9_-]+)(?![a-z0-9_.-])/i
-// After the record: `join`, `inner join`, `as t left outer join`; not a field named join in a clause
-const joinMatch: RegExp = /^\s*(?:(?!(?:where|group|having|order|limit|offset)\s)[a-z0-9_-]+\s+)*join(?![a-z0-9_.-])/i
-
 const clauseSteps: ClauseSteps = {
   where: { step: findConditions, expected: 'a condition', rewrite: sqlConditions },
   'group by': { step: findGroupBy, expected: 'a field' },
@@ -58,16 +56,18 @@ const clauseSteps: ClauseSteps = {
 const quoted = (fields: string[]): string => fields.map(field => `"${field}"`).join(', ')
 
 /**
- * The selected fields. A field written with the record's own name (`tasks.title`) is named without it in the rows, as in
- * SQL.
+ * The selected fields.
  * @param text - What's between select and from.
- * @param entity
  * @returns No fields for `*`.
  * @throws {Error} When it isn't `*` or a list of fields.
  */
-const readFields = (text: string, entity: string): ParsedQuery['selectClauses'] => {
+const readFields = (text: string): ParsedQuery['selectClauses'] => {
   if (text === '*') {
     return []
+  }
+  const every = text.match(/([a-z0-9_-]+)\.\*/i)
+  if (every) {
+    throw new Error(`"${every[0]}" isn't supported: name the fields to show, or use * for all of them`)
   }
   const call = text.match(/([a-z0-9_]+)\s*\(/i)
   if (call) {
@@ -81,11 +81,8 @@ const readFields = (text: string, entity: string): ParsedQuery['selectClauses'] 
   if (rest) {
     throw leftoverError(rest, `select ${text.slice(0, text.length - rest.length).trim()}`)
   }
-  return parsed.selectClauses.map(({ property, alias }) => ({ property: ownField(property, entity), alias }))
+  return parsed.selectClauses
 }
-
-const ownField = (property: string, entity: string): string =>
-  property.startsWith(`${entity}.`) ? property.slice(entity.length + 1) : property
 
 /** The error for a field with no one value in a group, naming the ways out. */
 const noOneValue = (shown: string[], group: string[], entity: string): Error => {
@@ -137,36 +134,35 @@ const assertOneValue = (parsed: ParsedQuery, group: string[], calls: AggregateCa
   }
 }
 
-/** Read a select with its calls already named (see parseSelect). */
-const readSelect = (parsed: ParsedQuery, query: string, calls: AggregateCall[]): ParsedQuery => {
-  const head = query.match(headMatch)
-  if (!head) {
-    throw new Error('select needs from and the name of a record: select title from tasks')
-  }
-  const [start, distinct, fields, entity] = head
-  if (joinMatch.test(query.slice(start.length))) {
-    throw new Error(`"join" isn't supported in a select yet: use read ${entity}.<record> on ...`)
-  }
-  const { leading, clauses } = splitAfterHead(query, 'select', start, selectClauseOrder)
-  if (leading) {
-    throw leftoverError(leading, start.trim())
-  }
-  parsed.entity = entity
-  parsed.selectClauses = readFields(fields, entity)
-  readClauses(parsed, clauses, clauseSteps)
-
+/**
+ * Look up the names a select uses, and work out its groups.
+ * @param parsed
+ * @param calls
+ * @param distinct
+ * @param resolve - The name the rows have for a field, as written in the query.
+ * @throws {Error} For a field that has no one value in a group, and a call where it can't be.
+ */
+export const finishSelect = (parsed: ParsedQuery, calls: AggregateCall[], distinct: boolean, resolve: (property: string) => string): void => {
   const isCall = (property: string): boolean => calls.some(({ name }) => name === property)
   const early = conditionsOf(parsed.where).find(({ property }) => isCall(property))
   if (early) {
     throw new Error(`Can't use ${early.property} in where, which picks rows before they're grouped. Use having: group by ... having ${early.property} > 1`)
   }
-  // As in SQL, group by, having and order by may name a field by the alias select gives it
-  const named = (property: string): string =>
-    parsed.selectClauses.find(({ alias }) => alias === property)?.property ?? ownField(property, entity)
   const position = [...(parsed.groupBy ?? []), ...parsed.sortClauses.map(({ property }) => property)].find(name => /^\d+$/.test(name))
   if (position) {
     throw new Error(`Name the field instead of its place (${position}) in select`)
   }
+  const field = (property: string): string => isCall(property) ? property : resolve(property)
+  calls.forEach(call => {
+    call.property = call.property && resolve(call.property)
+  })
+  parsed.selectClauses = parsed.selectClauses.map(({ property, alias }) => ({ property: field(property), alias }))
+  conditionsOf(parsed.where).forEach(condition => {
+    condition.property = resolve(condition.property)
+  })
+  // As in SQL, group by, having and order by may name a field by the alias select gives it
+  const named = (property: string): string =>
+    parsed.selectClauses.find(({ alias }) => alias === property)?.property ?? field(property)
   parsed.sortClauses = parsed.sortClauses.map(sort => ({ ...sort, property: named(sort.property) }))
   const having: ConditionNode | undefined = parsed.aggregate?.having
   conditionsOf(having).forEach(condition => {
@@ -190,27 +186,51 @@ const readSelect = (parsed: ParsedQuery, query: string, calls: AggregateCall[]):
 
   if (distinct) {
     const selected = parsed.selectClauses.map(({ property }) => property)
-    const ordered = selected.length ? parsed.sortClauses.map(({ property }) => property).filter(field => !selected.includes(field)) : []
+    const ordered = selected.length ? parsed.sortClauses.map(({ property }) => property).filter(name => !selected.includes(name)) : []
     if (ordered.length) {
       throw new Error(`Can't order by ${quoted(ordered)} with distinct: rows shown once can have different values in ${ordered.length > 1 ? 'them' : 'it'}. ` +
         `Add ${ordered.join(', ')} to select`)
     }
     parsed.distinct = selected
   }
+}
+
+/** Read a select with its calls already named (see parseSelect). */
+const readSelect = (parsed: ParsedQuery, query: string, calls: AggregateCall[]): ParsedQuery => {
+  const head = query.match(headMatch)
+  if (!head) {
+    throw new Error('select needs from and the name of a record: select title from tasks')
+  }
+  const [start, distinct, fields, entity] = head
+  const { leading, clauses } = splitAfterHead(query, 'select', start, selectClauseOrder)
+  const tables = readTables(entity, leading)
+  parsed.entity = entity
+  parsed.selectClauses = readFields(fields)
+  readClauses(parsed, clauses, clauseSteps)
+  if (tables.length > 1) {
+    // Which record a plain name belongs to depends on their fields, so its names wait until it runs
+    parsed.joined = { tables, calls, distinct: Boolean(distinct) }
+    return parsed
+  }
+  // `tasks.title`, or `t.title` with an alias, is title on the rows
+  const own = [entity, tables[0].name]
+  finishSelect(parsed, calls, Boolean(distinct), property => {
+    const name = own.find(each => property.startsWith(`${each}.`))
+    return name ? property.slice(name.length + 1) : property
+  })
   return parsed
 }
 
 /**
- * Read a select statement: `select [distinct] <fields, count(*), sum(field)... or *> from <record>`, then where, group
- * by, having, order by, limit and offset. It runs as a read. With group by it gives one row for each group, as SQL does,
- * not the read form's groups with their rows.
+ * Read a select statement: `select [distinct] <fields, count(*), sum(field)... or *> from <record> [as <name>]`, any
+ * joins, then where, group by, having, order by, limit and offset. It runs as a read. With group by it gives one row for
+ * each group, as SQL does, not the read form's groups with their rows.
  * @param parsed - An empty parsed query, to fill in.
  * @param query - Masked (see maskStrings).
  * @throws {Error} For anything SQL has that isn't supported yet, and for a field that has no one value in a group.
  */
 export const parseSelect = (parsed: ParsedQuery, query: string): ParsedQuery => {
-  const entity = query.match(headMatch)?.[3] ?? ''
-  const { query: named, calls } = readCalls(query, property => ownField(property, entity))
+  const { query: named, calls } = readCalls(query)
   try {
     return readSelect(parsed, named, calls)
   } catch (error) {
