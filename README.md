@@ -576,6 +576,49 @@ The result is the new record's definition, as from `create()`. Creating a record
 with `if not exists` it is left as it is and the result is `null`. A foreign key's record and field must exist
 already (or be the record being created).
 
+### SQL's `create table`, `alter table`, `drop table` and `show tables`
+
+Records can be made and changed as in SQL too. The result is an ordinary record, as from `create`:
+
+```sql
+CREATE TABLE IF NOT EXISTS tasks (
+  _id string auto PRIMARY KEY,
+  title VARCHAR(100) NOT NULL,
+  note TEXT,
+  points INT DEFAULT 1,
+  added TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  list_id string REFERENCES lists (_id),
+  INDEX (points)
+);
+```
+
+**One difference to know:** in `CREATE TABLE` a field may be `null` unless it's `NOT NULL` or in the primary key, and it's
+`null` when it's left out and has no default, as in SQL. In the native `create`, a field is required unless it says
+otherwise. So `note TEXT` above is `note string null default null`.
+
+| SQL | The same as |
+|---|---|
+| `VARCHAR(50)`, `CHAR(2)`, `TEXT` | `string` (the length isn't checked) |
+| `INTEGER`, `SMALLINT`, `MEDIUMINT`, `TINYINT` | `int` (a smaller range isn't checked) |
+| `FLOAT`, `DOUBLE`, `REAL` | `number` |
+| `NUMERIC(10, 2)` | `decimal(10, 2)` |
+| `BOOL`, `TINYINT(1)` | `boolean` (its values are `true` and `false`, not 1 and 0) |
+| `DATETIME` | `timestamp` (its values need an offset, see Dates and times) |
+| `DEFAULT CURRENT_TIMESTAMP`, `DEFAULT CURRENT_DATE` | `default now`, `default today` |
+| `DEFAULT (UUID())` | `auto` |
+| `PRIMARY KEY`, `UNIQUE` or `REFERENCES t (a)` after a field | the key on its own line |
+| `ALTER TABLE t ADD COLUMN a INT NOT NULL` | `alter t add a int` |
+| `ALTER TABLE t DROP COLUMN a` | `alter t drop a` |
+| `ALTER TABLE t RENAME COLUMN a TO b` | `alter t rename a to b` |
+| `ALTER TABLE t MODIFY a INT` | `alter t modify a int null default null` |
+| `DROP TABLE IF EXISTS t` | `drop if exists t` |
+| `DESC t`, `SHOW TABLES` | `describe t`, `show records` |
+
+- `CONSTRAINT <name>` and names on keys are read, but not kept: a key's index file is named after its fields.
+- **What isn't supported is an error that says what to do**, never ignored: `AUTO_INCREMENT` (use `string auto`),
+  `UNSIGNED`, `CHECK`, `COMMENT`, `ON DELETE CASCADE`, `ENGINE=...` after the brackets, and several changes in one
+  `ALTER TABLE`.
+
 ### Exact decimals: `decimal(precision, scale)`
 
 For money and other values that must not be rounded, as in MySQL. `precision` is how many digits there are in all, and

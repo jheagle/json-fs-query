@@ -7,7 +7,14 @@ export type ParsedSchemaStatement = {
   ifExists: boolean
 }
 
-export const schemaStatementMatch: RegExp = /^\s*(drop|describe|infer|show)(?![a-z0-9_-])/i
+export const schemaStatementMatch: RegExp = /^\s*(drop|describe|desc|infer|show)(?![a-z0-9_-])/i
+
+// SQL's `drop table <name>`, `describe <name>` (or desc) and `show tables`. Not a record named table (`drop table`)
+const sqlWords: Array<[RegExp, string]> = [
+  [/^(\s*(?:drop|describe|desc)\s+)table\s+(?=[a-z0-9_-])/i, '$1'],
+  [/^(\s*)desc(?=\s)/i, '$1describe'],
+  [/^(\s*show\s+)tables(?![a-z0-9_-])/i, '$1records']
+]
 
 const dropMatch: RegExp = /^\s*drop\s+(if\s+exists\s+)?([a-z0-9_-]+)/i
 const describeMatch: RegExp = /^\s*describe\s+([a-z0-9_-]+)/i
@@ -41,11 +48,13 @@ const assertNotRegistry = (entity: string): void => {
 }
 
 /**
- * Parse `drop [if exists] <name>`, `describe <name>`, `infer schema <name>` or `show records` (strings and arrays already masked). `show`
- * resolves to the registry, so its entity is `__RECORDS`.
+ * Parse `drop [if exists] <name>`, `describe <name>`, `infer schema <name>` or `show records` (strings and arrays already
+ * masked), or SQL's words for them (see sqlWords). `show` resolves to the registry, so its entity is `__RECORDS`.
  * @param query
  */
 export const parseSchemaStatement = (query: string): ParsedSchemaStatement => {
+  const isTable = sqlWords[0][0].test(query)
+  query = sqlWords.reduce((text, [words, native]) => text.replace(words, native), query)
   const command = query.match(schemaStatementMatch)[1].toLowerCase()
   if (command === 'drop') {
     const found = query.match(dropMatch)
@@ -54,6 +63,9 @@ export const parseSchemaStatement = (query: string): ParsedSchemaStatement => {
       throw new Error('Expected: drop [if exists] <name>')
     }
     assertNotRegistry(found[2])
+    if (isTable && /^\s*,/.test(query.slice(found[0].length))) {
+      throw new Error('drop table drops one record at a time: write one statement for each, separated by ;')
+    }
     assertNothingAfter(query.slice(found[0].length))
     return { command: 'drop', entity: found[2], ifExists: Boolean(found[1]) }
   }
@@ -77,7 +89,7 @@ export const parseSchemaStatement = (query: string): ParsedSchemaStatement => {
   }
   const found = query.match(showMatch)
   if (!found) {
-    throw new Error('Expected: show records (the only thing that can be shown so far)')
+    throw new Error('Expected: show records or show tables (the only thing that can be shown so far)')
   }
   assertNothingAfter(query.slice(found[0].length))
   return { command: 'show', entity: '__RECORDS', ifExists: false }
