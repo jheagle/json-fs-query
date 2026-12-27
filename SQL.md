@@ -56,7 +56,7 @@ needs and what SQL has no plain way to write. Changing either to match the other
 | `=` cares about case, `LIKE` doesn't | Neither does, by default | `=` on text is exact, so it can use an index |
 | `UPDATE` and `DELETE` return the rows they changed | They return a count | The caller often needs them, and they're already read |
 | `INSERT INTO t VALUES (...)` without field names is an error | Goes by column order | A row's fields have no fixed order to rely on |
-| `SELECT *` with a join names the joined fields `t.title` | Two columns with the same name | A JavaScript object can't hold the same key twice, and nearly every record has an `_id` |
+| `SELECT *` with a join names the joined fields `t.title` | Two columns with the same name | A JavaScript object can't hold the same key twice, and nearly every record has an `id` |
 | Selecting two fields with the same name is an error | Both are returned | The same: one would hide the other |
 | A grouped `SELECT` can only show grouped fields and functions | The same (`ONLY_FULL_GROUP_BY`), but it can be turned off | The value shown would be an arbitrary one |
 | Record names are letters, digits, `_` and `-`, in backticks too | Nearly anything | They are file names |
@@ -85,7 +85,7 @@ and not needed now. A sketch (none of this works yet):
 
 | Native today | SQL with our own term |
 |---|---|
-| `read people.tasks on people._id = tasks.owner` | `SELECT * FROM people NEST JOIN tasks ON people._id = tasks.owner` |
+| `read people.tasks on people.id = tasks.owner` | `SELECT * FROM people NEST JOIN tasks ON people.id = tasks.owner` |
 | `read tasks group by owner` | `SELECT * FROM tasks GROUP BY owner WITH ROWS` |
 
 - **For it:** one style to learn, and the nested results would work with aliases and everything else `SELECT` has. The native
