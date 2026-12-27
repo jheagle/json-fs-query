@@ -110,9 +110,11 @@ const removeLeftLock = async (path: string, id: string | undefined): Promise<voi
  * Take the lock of a folder, waiting for a program that has it. A lock whose program is gone is taken over: at once when
  * that's certain (see isGone), otherwise when its file hasn't been touched for a while.
  * @param folder - Made when it doesn't exist, and removed again when it's still empty at the end.
+ * @param isNeeded - Checked while waiting: the lock isn't taken when it's no longer needed.
+ * @returns The lock, or undefined when it wasn't needed any more.
  * @throws {Error} When another program keeps the lock longer than the lockTimeout setting.
  */
-export const takeFileLock = async (folder: string): Promise<FileLock> => {
+export const takeFileLock = async (folder: string, isNeeded: () => boolean = () => true): Promise<FileLock | undefined> => {
   const files = nodeFiles()
   const { dirname, join, resolve } = require('path')
   // Absolute, so the lock is still found should the program change its working folder
@@ -124,6 +126,9 @@ export const takeFileLock = async (folder: string): Promise<FileLock> => {
   const timeout = getSetting('lockTimeout', 20000)
   let seen: { touched: number | undefined, since: number } = { touched: undefined, since: started }
   while (!await createLock(path, owner)) {
+    if (!isNeeded()) {
+      return undefined
+    }
     const other = await readOwner(path)
     if (other === null) {
       continue
